@@ -905,7 +905,7 @@ app.use(express.static(path.join(__dirname, 'public'), {
       return;
     }
     const lower = filePath.toLowerCase();
-    if (lower.endsWith('syllabus-data.json')) {
+    if (lower.endsWith('syllabus-data.json') || lower.endsWith('syllabus-app-data.json')) {
       res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
     } else if (lower.endsWith('.html')) {
       res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');

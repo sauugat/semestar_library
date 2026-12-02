@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="/css/kyana-visualizers.css">
   <link rel="stylesheet" href="auth-modal.css?v=25">
   <script src="auth-modal.js?v=27" defer></script>
-  <script src="syllabus-helper.js?v=25"></script>
+  <script src="syllabus-helper.js?v=26"></script>
   <script src="/academic-context.js"></script>
   <style>
     /* ==========================================================================
@@ -3160,6 +3160,407 @@
       background: #ffffff;
       color: #000000;
     }
+
+    /* ==========================================================================
+       IN-PAGE SYLLABUS POP-UP MODAL & VIEW SYLLABUS PILLS (APP PARITY)
+       ========================================================================== */
+    .drawer-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .clean-unit-head {
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .clean-unit-head-title {
+      min-width: 0;
+      flex: 1 1 160px;
+      line-height: 1.35;
+    }
+
+    .clean-unit-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .view-syllabus-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(17, 24, 39, 0.22);
+      background: #f3f4f6;
+      color: #111827;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+    }
+
+    .view-syllabus-pill-btn:hover {
+      background: #e5e7eb;
+      border-color: #111827;
+      transform: translateY(-1px);
+    }
+
+    .view-syllabus-pill-btn.card-syllabus-btn {
+      padding: 3.5px 9px;
+      font-size: 11px;
+    }
+
+    .view-syllabus-pill-btn.drawer-syllabus-btn {
+      padding: 6px 13px;
+      font-size: 12px;
+      background: #111827;
+      color: #ffffff;
+      border-color: #111827;
+    }
+
+    .view-syllabus-pill-btn.drawer-syllabus-btn:hover {
+      background: #27272a;
+      border-color: #27272a;
+    }
+
+    [data-theme="dark"] .view-syllabus-pill-btn,
+    body.dark-mode .view-syllabus-pill-btn {
+      background: #242426 !important;
+      color: #f4f4f5 !important;
+      border-color: rgba(255, 255, 255, 0.2) !important;
+    }
+
+    [data-theme="dark"] .view-syllabus-pill-btn:hover,
+    body.dark-mode .view-syllabus-pill-btn:hover {
+      background: #323236 !important;
+      border-color: rgba(255, 255, 255, 0.36) !important;
+    }
+
+    [data-theme="dark"] .view-syllabus-pill-btn.drawer-syllabus-btn,
+    body.dark-mode .view-syllabus-pill-btn.drawer-syllabus-btn {
+      background: #f4f4f5 !important;
+      color: #09090b !important;
+      border-color: #f4f4f5 !important;
+    }
+
+    [data-theme="dark"] .view-syllabus-pill-btn.drawer-syllabus-btn:hover,
+    body.dark-mode .view-syllabus-pill-btn.drawer-syllabus-btn:hover {
+      background: #e4e4e7 !important;
+    }
+
+    [data-theme="dark"] .view-syllabus-pill-btn.drawer-syllabus-btn svg,
+    body.dark-mode .view-syllabus-pill-btn.drawer-syllabus-btn svg {
+      stroke: #09090b !important;
+    }
+
+    .syllabus-popup-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.62);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      z-index: 2400;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.22s var(--ease-apple), visibility 0.22s ease;
+    }
+
+    .syllabus-popup-overlay.open {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .syllabus-popup-card {
+      width: 100%;
+      max-width: 680px;
+      max-height: 85vh;
+      background: #ffffff;
+      color: #111827;
+      border: 1px solid rgba(0, 0, 0, 0.14);
+      border-radius: 22px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: translateY(16px) scale(0.97);
+      transition: transform 0.26s var(--ease-apple);
+    }
+
+    .syllabus-popup-overlay.open .syllabus-popup-card {
+      transform: translateY(0) scale(1);
+    }
+
+    .syllabus-popup-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 18px 20px 15px;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+      background: #ffffff;
+      flex-shrink: 0;
+    }
+
+    .syllabus-popup-head-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 5px;
+    }
+
+    .syl-popup-code-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: #27272a;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+    }
+
+    .syl-popup-meta-text {
+      font-size: 12px;
+      font-weight: 600;
+      color: #6b7280;
+    }
+
+    .syllabus-popup-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 800;
+      line-height: 1.3;
+      color: #111827;
+      letter-spacing: -0.02em;
+    }
+
+    .syllabus-popup-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .syl-popup-full-btn {
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(0, 0, 0, 0.16);
+      background: #f3f4f6;
+      color: #111827;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .syl-popup-full-btn:hover {
+      background: #e5e7eb;
+      border-color: #111827;
+    }
+
+    .syllabus-popup-body {
+      padding: 16px 20px 26px;
+      overflow-y: auto;
+      flex: 1;
+      overscroll-behavior: contain;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: #f8f9fa;
+    }
+
+    .syl-popup-section-card {
+      background: #ffffff;
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      border-radius: 16px;
+      padding: 15px 16px;
+    }
+
+    .syl-popup-section-label {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #52525b;
+      margin: 0 0 7px;
+    }
+
+    .syl-popup-paragraph {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.58;
+      color: #3f3f46;
+    }
+
+    .syl-popup-unit-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 9px;
+    }
+
+    .syl-popup-unit-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 7px;
+      background: #27272a;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .syl-popup-unit-title {
+      flex: 1;
+      min-width: 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: #111827;
+      line-height: 1.35;
+    }
+
+    .syl-popup-unit-hours {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #71717a;
+      flex-shrink: 0;
+    }
+
+    .syl-popup-topics {
+      border-top: 1px solid rgba(0, 0, 0, 0.08);
+      padding-top: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .syl-popup-topic-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 12.8px;
+      line-height: 1.52;
+      color: #3f3f46;
+    }
+
+    .syl-popup-bullet {
+      color: #71717a;
+      font-weight: 700;
+      flex-shrink: 0;
+      line-height: 1.52;
+    }
+
+    [data-theme="dark"] .syllabus-popup-card,
+    body.dark-mode .syllabus-popup-card {
+      background: #141416;
+      color: #f4f4f5;
+      border-color: #2e2e32;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    [data-theme="dark"] .syllabus-popup-header,
+    body.dark-mode .syllabus-popup-header {
+      background: #141416;
+      border-bottom-color: #27272a;
+    }
+
+    [data-theme="dark"] .syllabus-popup-title,
+    body.dark-mode .syllabus-popup-title,
+    [data-theme="dark"] .syl-popup-unit-title,
+    body.dark-mode .syl-popup-unit-title {
+      color: #f4f4f5;
+    }
+
+    [data-theme="dark"] .syl-popup-meta-text,
+    body.dark-mode .syl-popup-meta-text,
+    [data-theme="dark"] .syl-popup-unit-hours,
+    body.dark-mode .syl-popup-unit-hours,
+    [data-theme="dark"] .syl-popup-bullet,
+    body.dark-mode .syl-popup-bullet {
+      color: #a1a1aa;
+    }
+
+    [data-theme="dark"] .syl-popup-full-btn,
+    body.dark-mode .syl-popup-full-btn {
+      background: #242426;
+      border-color: #3f3f46;
+      color: #f4f4f5;
+    }
+
+    [data-theme="dark"] .syl-popup-full-btn:hover,
+    body.dark-mode .syl-popup-full-btn:hover {
+      background: #323236;
+      border-color: #71717a;
+    }
+
+    [data-theme="dark"] .syllabus-popup-body,
+    body.dark-mode .syllabus-popup-body {
+      background: #0d0d0f;
+    }
+
+    [data-theme="dark"] .syl-popup-section-card,
+    body.dark-mode .syl-popup-section-card {
+      background: #18181b;
+      border-color: #27272a;
+    }
+
+    [data-theme="dark"] .syl-popup-section-label,
+    body.dark-mode .syl-popup-section-label {
+      color: #a1a1aa;
+    }
+
+    [data-theme="dark"] .syl-popup-paragraph,
+    body.dark-mode .syl-popup-paragraph,
+    [data-theme="dark"] .syl-popup-topic-row,
+    body.dark-mode .syl-popup-topic-row {
+      color: #d4d4d8;
+    }
+
+    [data-theme="dark"] .syl-popup-topics,
+    body.dark-mode .syl-popup-topics {
+      border-top-color: #27272a;
+    }
+
+    @media (max-width: 768px) {
+      .syllabus-popup-overlay {
+        align-items: flex-end;
+        padding: 0;
+      }
+
+      .syllabus-popup-card {
+        max-width: 100%;
+        max-height: 86vh;
+        border-radius: 22px 22px 0 0;
+        transform: translateY(28px);
+      }
+
+      .syllabus-popup-header {
+        padding: 15px 16px 13px;
+      }
+
+      .syllabus-popup-body {
+        padding: 14px 16px 24px;
+      }
+    }
   </style>
   <link rel="stylesheet" href="auth-modal.css?v=25">
   <link rel="stylesheet" href="/theme-overrides.css?v=25">
@@ -3454,12 +3855,18 @@
           <div style="display:flex; align-items:center; padding-right:36px;">
             <h2 style="font-size:18px; font-weight:800; margin:0; color:var(--text); line-height:1.3; width:100%;" id="dCourseTitle">Course Title</h2>
           </div>
-          <button type="button" id="dUploadBtn" class="upload-cta-btn" style="display:none; margin-top:10px; padding:6px 14px; font-size:12px;">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
-            </svg>
-            <span>+ Upload Note</span>
-          </button>
+          <div class="drawer-header-actions" id="dHeaderActionsRow">
+            <button type="button" id="dViewSyllabusBtn" class="view-syllabus-pill-btn drawer-syllabus-btn" style="display:none;" onclick="openDrawerSubjectSyllabus(event)" title="View full subject syllabus">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              <span>View Syllabus</span>
+            </button>
+            <button type="button" id="dUploadBtn" class="upload-cta-btn" style="display:none; padding:6px 14px; font-size:12px;">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
+              </svg>
+              <span>+ Upload Note</span>
+            </button>
+          </div>
         </div>
 
         <div class="drawer-body" id="drawerBody">
@@ -3725,6 +4132,25 @@
     </div>
   </div>
 
+  <!-- IN-PAGE SYLLABUS POP-UP MODAL (MATCHES MOBILE APP SYLLABUS DATA) -->
+  <div class="syllabus-popup-overlay" id="syllabusPopupOverlay" onclick="if (event.target === this) closeLibrarySyllabusModal();">
+    <div class="syllabus-popup-card" role="dialog" aria-modal="true" aria-labelledby="syllabusPopupTitle">
+      <div class="syllabus-popup-header">
+        <div style="flex:1; min-width:0;">
+          <div class="syllabus-popup-head-meta" id="syllabusPopupMetaRow"></div>
+          <h3 class="syllabus-popup-title" id="syllabusPopupTitle">Syllabus</h3>
+        </div>
+        <div class="syllabus-popup-head-actions">
+          <button type="button" class="syl-popup-full-btn" id="syllabusPopupFullBtn" style="display:none;" onclick="switchSyllabusPopupToFullSubject()" title="View full subject syllabus">
+            Full Subject
+          </button>
+          <button type="button" class="modal-close-btn" id="syllabusPopupCloseBtn" onclick="closeLibrarySyllabusModal()" aria-label="Close syllabus popup" title="Close">&times;</button>
+        </div>
+      </div>
+      <div class="syllabus-popup-body" id="syllabusPopupBody"></div>
+    </div>
+  </div>
+
   <!-- HIDDEN MULTI-FILE INPUT FOR DIRECT CHAPTER UPLOAD -->
   <input type="file" id="chapterQuickFileInput" multiple hidden />
 
@@ -3835,6 +4261,8 @@
     };
 
     let SYLLABUS_DATA = null;
+    let APP_SYLLABUS_DATA = null;
+    let ACTIVE_SYLLABUS_MODAL_STATE = null;
     let ALL_COURSES = [];
     let FILE_STATS = [];
     let ALL_FILES = [];
@@ -3874,6 +4302,7 @@
 
       syllabusData.semesters.forEach(sem => {
         (sem.courses || []).forEach(c => {
+          if (!c.originalTitle) c.originalTitle = c.title;
           const cCode = String(c.code || '').trim().toUpperCase();
           const cTitleLower = String(c.title || '').trim().toLowerCase();
           if (cCode && renames[cCode]) {
@@ -3892,8 +4321,31 @@
 
       baseCourses.forEach(c => {
         const key = (c.title || '').toLowerCase().trim();
-        if (key) courseMap.set(key, c);
+        if (key) {
+          if (!c.originalTitle) c.originalTitle = c.title;
+          courseMap.set(key, c);
+        }
       });
+
+      // Include any canonical electives present in the mobile app syllabus (e.g. 15 vs 12)
+      if (APP_SYLLABUS_DATA && Array.isArray(APP_SYLLABUS_DATA.electives)) {
+        APP_SYLLABUS_DATA.electives.forEach(ec => {
+          const key = (ec.title || '').toLowerCase().trim();
+          if (key && !courseMap.has(key)) {
+            courseMap.set(key, {
+              title: ec.title,
+              originalTitle: ec.title,
+              code: ec.code || 'ELE',
+              credit: ec.creditDisplay || (ec.credit != null ? String(ec.credit) : '3'),
+              contents: '',
+              rawSemester: 'Electives',
+              semester: 'Electives',
+              year: 'Electives',
+              semId: 'Electives'
+            });
+          }
+        });
+      }
 
       const candidateSubjects = [];
       if (Array.isArray(FILE_STATS)) {
@@ -3992,6 +4444,354 @@
       ALL_COURSES = Array.from(courseMap.values());
     }
 
+    function getCourseLookupTarget(courseOrTitle, courseCodeHint = '') {
+      if (courseOrTitle && typeof courseOrTitle === 'object') return courseOrTitle;
+      const q = String(courseOrTitle || '').trim();
+      const codeHint = String(courseCodeHint || '').trim();
+      if (!q && !codeHint) return null;
+      const found = (ALL_COURSES || []).find(c => {
+        const titleMatch = q && (
+          String(c.title || '').trim().toLowerCase() === q.toLowerCase() ||
+          String(c.originalTitle || '').trim().toLowerCase() === q.toLowerCase()
+        );
+        if (!titleMatch) return false;
+        if (!codeHint || codeHint.toUpperCase() === 'COURSE') return true;
+        return String(c.code || '').trim().toUpperCase() === codeHint.toUpperCase();
+      }) || (ALL_COURSES || []).find(c =>
+        q && (
+          String(c.title || '').trim().toLowerCase() === q.toLowerCase() ||
+          String(c.originalTitle || '').trim().toLowerCase() === q.toLowerCase()
+        )
+      ) || (window.SyllabusHelper && SYLLABUS_DATA ? window.SyllabusHelper.findCourse(SYLLABUS_DATA, q || codeHint) : null);
+
+      return found || { title: q || codeHint, code: codeHint };
+    }
+
+    function findAppCourseForLibrary(courseOrTitle, courseCodeHint = '') {
+      if (!APP_SYLLABUS_DATA || !window.SyllabusHelper || typeof window.SyllabusHelper.findAppCourse !== 'function') {
+        return null;
+      }
+      const target = getCourseLookupTarget(courseOrTitle, courseCodeHint);
+      return target ? window.SyllabusHelper.findAppCourse(APP_SYLLABUS_DATA, target) : null;
+    }
+
+    function getPreferredCourseUnits(course) {
+      if (!course) return [];
+      if (window.SyllabusHelper && typeof window.SyllabusHelper.getCourseUnitsPreferApp === 'function' && APP_SYLLABUS_DATA) {
+        return window.SyllabusHelper.getCourseUnitsPreferApp(APP_SYLLABUS_DATA, course);
+      }
+      return course.contents ? window.SyllabusHelper.parseCourseUnits(course.contents) : [];
+    }
+
+    function parseUnitNumberFromLabel(label) {
+      const m = String(label || '').match(/^(?:Unit\s*)?(\d+)(?:\s*[:.\-]|\s*$)/i);
+      return m ? Number(m[1]) : null;
+    }
+
+    function renderSyllabusBookIconSvg(size = 12) {
+      return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`;
+    }
+
+    function renderViewSyllabusChapterBtnHtml(course, unitNum, displayUnitLabel) {
+      if (!course) return '';
+      const appCourse = findAppCourseForLibrary(course);
+      const resolvedNum = (unitNum !== undefined && unitNum !== null && String(unitNum).trim() !== '')
+        ? Number(unitNum)
+        : parseUnitNumberFromLabel(displayUnitLabel);
+      if (!Number.isFinite(resolvedNum)) return '';
+      if (course.isCustom && !appCourse) return '';
+      if (appCourse && !(appCourse.units || []).some(u => Number(u.unitNumber) === resolvedNum)) {
+        return '';
+      }
+      return `<button type="button" class="view-syllabus-pill-btn" onclick="openDrawerChapterSyllabus('${escapeJs(String(resolvedNum))}', '${escapeJs(displayUnitLabel || '')}', event)" title="View syllabus for Unit ${escapeHtml(String(resolvedNum))}">${renderSyllabusBookIconSvg(12)}<span>View Syllabus</span></button>`;
+    }
+
+    function renderSearchChapterSyllabusBtnHtml(ch) {
+      if (!ch || ch.unitNum === null || ch.unitNum === undefined || String(ch.unitNum).trim() === '') return '';
+      const resolvedNum = Number(ch.unitNum);
+      if (!Number.isFinite(resolvedNum)) return '';
+      if (ch.isCustom && !ch.hasAppSyllabus) return '';
+      const fullLabel = `Unit ${resolvedNum}: ${ch.unitTitle || ''}`;
+      return `<button type="button" class="view-syllabus-pill-btn" onclick="openSearchChapterSyllabus('${escapeJs(ch.courseTitle)}', '${escapeJs(ch.courseCode || '')}', '${escapeJs(String(resolvedNum))}', '${escapeJs(fullLabel)}', event)" title="View syllabus for Unit ${escapeHtml(String(resolvedNum))}">${renderSyllabusBookIconSvg(12)}<span>View Syllabus</span></button>`;
+    }
+
+    function renderViewSyllabusLabBtnHtml(course, labDisplayLabel) {
+      if (!course) return '';
+      const appCourse = findAppCourseForLibrary(course);
+      if (!appCourse) return '';
+      const hasLabInfo = (Array.isArray(appCourse.laboratoryWork) && appCourse.laboratoryWork.length > 0) ||
+        (Array.isArray(appCourse.practicalQuestions) && appCourse.practicalQuestions.length > 0) ||
+        (Array.isArray(appCourse.projectGuidelines) && appCourse.projectGuidelines.length > 0);
+      if (!hasLabInfo) return '';
+      return `<button type="button" class="view-syllabus-pill-btn" onclick="openDrawerLabSyllabus('${escapeJs(labDisplayLabel || 'Laboratory Work')}', event)" title="View lab & practical syllabus">${renderSyllabusBookIconSvg(12)}<span>View Syllabus</span></button>`;
+    }
+
+    async function ensureAppSyllabusData() {
+      if (APP_SYLLABUS_DATA) return APP_SYLLABUS_DATA;
+      if (window.SyllabusHelper && typeof window.SyllabusHelper.loadAppSyllabusData === 'function') {
+        APP_SYLLABUS_DATA = await window.SyllabusHelper.loadAppSyllabusData();
+      }
+      return APP_SYLLABUS_DATA;
+    }
+
+    function renderSyllabusListCardHtml(label, items) {
+      if (!Array.isArray(items) || !items.length) return '';
+      return `
+        <div class="syl-popup-section-card">
+          <div class="syl-popup-section-label">${escapeHtml(label)}</div>
+          <div class="syl-popup-topics" style="border-top:none; padding-top:0;">
+            ${items.map(item => `
+              <div class="syl-popup-topic-row">
+                <span class="syl-popup-bullet">&bull;</span>
+                <span>${escapeHtml(String(item || ''))}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSyllabusUnitCardHtml(unit) {
+      const topics = Array.isArray(unit.topics) ? unit.topics : [];
+      return `
+        <div class="syl-popup-section-card">
+          <div class="syl-popup-unit-head">
+            <span class="syl-popup-unit-badge">Unit ${escapeHtml(String(unit.unitNumber))}</span>
+            <span class="syl-popup-unit-title">${escapeHtml(unit.title || '')}</span>
+            ${unit.hours ? `<span class="syl-popup-unit-hours">${escapeHtml(String(unit.hours))}</span>` : ''}
+          </div>
+          ${topics.length ? `
+            <div class="syl-popup-topics">
+              ${topics.map(t => `
+                <div class="syl-popup-topic-row">
+                  <span class="syl-popup-bullet">&bull;</span>
+                  <span>${escapeHtml(String(t))}</span>
+                </div>
+              `).join('')}
+            </div>
+          ` : `<p class="syl-popup-paragraph">No itemized topics listed for this unit.</p>`}
+        </div>
+      `;
+    }
+
+    function renderLibrarySyllabusModal() {
+      const overlay = document.getElementById('syllabusPopupOverlay');
+      const metaRow = document.getElementById('syllabusPopupMetaRow');
+      const titleEl = document.getElementById('syllabusPopupTitle');
+      const fullBtn = document.getElementById('syllabusPopupFullBtn');
+      const bodyEl = document.getElementById('syllabusPopupBody');
+      if (!overlay || !metaRow || !titleEl || !fullBtn || !bodyEl || !ACTIVE_SYLLABUS_MODAL_STATE) return;
+
+      const { course, filterUnitNum, chapterTitle, viewMode } = ACTIVE_SYLLABUS_MODAL_STATE;
+      const appCourse = findAppCourseForLibrary(course);
+      const displayCode = (appCourse && appCourse.code) || (course && course.code) || 'COURSE';
+      const isChapterMode = filterUnitNum !== null && filterUnitNum !== undefined && String(filterUnitNum).trim() !== '' && Number.isFinite(Number(filterUnitNum));
+      const isLabMode = !isChapterMode && viewMode === 'lab';
+
+      fullBtn.style.display = (isChapterMode || isLabMode) ? 'inline-flex' : 'none';
+
+      if (appCourse) {
+        const rawAppCredit = String(appCourse.creditDisplay || appCourse.credit || '').trim();
+        const creditText = rawAppCredit
+          ? (/credit/i.test(rawAppCredit) ? rawAppCredit : `${rawAppCredit} Credits`)
+          : '';
+        const rawHours = String(appCourse.totalHours || '').trim();
+        const hoursText = rawHours
+          ? (/(?:hrs?|hours?)/i.test(rawHours) ? rawHours : `${rawHours} Hrs`)
+          : '';
+
+        if (isChapterMode) {
+          const targetUnitNum = Number(filterUnitNum);
+          const matchedUnit = (appCourse.units || []).find(u => Number(u.unitNumber) === targetUnitNum);
+          metaRow.innerHTML = `
+            <span class="syl-popup-code-badge">${escapeHtml(displayCode)}</span>
+            <span class="syl-popup-meta-text">Unit ${escapeHtml(String(targetUnitNum))} &middot; ${escapeHtml(appCourse.title)}</span>
+          `;
+          titleEl.textContent = matchedUnit
+            ? `Unit ${matchedUnit.unitNumber}: ${matchedUnit.title}`
+            : (chapterTitle || `Unit ${targetUnitNum}`);
+          bodyEl.innerHTML = matchedUnit
+            ? renderSyllabusUnitCardHtml(matchedUnit)
+            : `<div class="syl-popup-section-card"><p class="syl-popup-paragraph">Unit ${escapeHtml(String(targetUnitNum))} syllabus details were not found for ${escapeHtml(appCourse.title)}.</p></div>`;
+        } else if (isLabMode) {
+          metaRow.innerHTML = `
+            <span class="syl-popup-code-badge">${escapeHtml(displayCode)}</span>
+            <span class="syl-popup-meta-text">Practical &amp; Lab Syllabus &middot; ${escapeHtml(appCourse.title)}</span>
+          `;
+          titleEl.textContent = chapterTitle || 'Laboratory Work';
+          const labSections = [
+            renderSyllabusListCardHtml('Laboratory Work', appCourse.laboratoryWork),
+            renderSyllabusListCardHtml('Practical Exercises', appCourse.practicalQuestions),
+            renderSyllabusListCardHtml('Project Guidelines', appCourse.projectGuidelines)
+          ].filter(Boolean).join('');
+          bodyEl.innerHTML = labSections || `<div class="syl-popup-section-card"><p class="syl-popup-paragraph">No separate lab guidelines listed for this course.</p></div>`;
+        } else {
+          const metaParts = [
+            creditText,
+            appCourse.nature || '',
+            hoursText
+          ].filter(Boolean);
+          metaRow.innerHTML = `
+            <span class="syl-popup-code-badge">${escapeHtml(displayCode)}</span>
+            ${metaParts.length ? `<span class="syl-popup-meta-text">${escapeHtml(metaParts.join(' · '))}</span>` : ''}
+          `;
+          titleEl.textContent = appCourse.title;
+
+          const sections = [];
+          if (appCourse.description) {
+            sections.push(`
+              <div class="syl-popup-section-card">
+                <div class="syl-popup-section-label">Course Description</div>
+                <p class="syl-popup-paragraph">${escapeHtml(appCourse.description)}</p>
+              </div>
+            `);
+          }
+          if (Array.isArray(appCourse.objectives) && appCourse.objectives.length) {
+            sections.push(renderSyllabusListCardHtml('Course Objectives', appCourse.objectives));
+          } else if (appCourse.objectives) {
+            sections.push(`
+              <div class="syl-popup-section-card">
+                <div class="syl-popup-section-label">Course Objectives</div>
+                <p class="syl-popup-paragraph">${escapeHtml(String(appCourse.objectives))}</p>
+              </div>
+            `);
+          }
+          if (Array.isArray(appCourse.outcomes) && appCourse.outcomes.length) {
+            sections.push(renderSyllabusListCardHtml('Course Outcomes', appCourse.outcomes));
+          } else if (appCourse.outcomes) {
+            sections.push(`
+              <div class="syl-popup-section-card">
+                <div class="syl-popup-section-label">Course Outcomes</div>
+                <p class="syl-popup-paragraph">${escapeHtml(String(appCourse.outcomes))}</p>
+              </div>
+            `);
+          }
+
+          (appCourse.units || []).forEach(u => {
+            sections.push(renderSyllabusUnitCardHtml(u));
+          });
+
+          if (Array.isArray(appCourse.laboratoryWork) && appCourse.laboratoryWork.length) {
+            sections.push(renderSyllabusListCardHtml('Laboratory Work', appCourse.laboratoryWork));
+          }
+          if (Array.isArray(appCourse.practicalQuestions) && appCourse.practicalQuestions.length) {
+            sections.push(renderSyllabusListCardHtml('Practical Exercises', appCourse.practicalQuestions));
+          }
+          if (Array.isArray(appCourse.projectGuidelines) && appCourse.projectGuidelines.length) {
+            sections.push(renderSyllabusListCardHtml('Project Guidelines', appCourse.projectGuidelines));
+          }
+
+          const textbooks = Array.isArray(appCourse.textbooks) ? appCourse.textbooks.filter(Boolean) : [];
+          const tbSet = new Set(textbooks.map(t => String(t).trim().toLowerCase()));
+          const references = (Array.isArray(appCourse.references) ? appCourse.references : [])
+            .filter(r => r && !tbSet.has(String(r).trim().toLowerCase()));
+          const mergedBooks = [...textbooks, ...references];
+          if (mergedBooks.length) {
+            const bookLabel = textbooks.length && references.length
+              ? 'Textbooks & References'
+              : (textbooks.length ? 'Textbooks' : 'References');
+            sections.push(renderSyllabusListCardHtml(bookLabel, mergedBooks));
+          }
+
+          if (appCourse.note) {
+            sections.push(`
+              <div class="syl-popup-section-card">
+                <div class="syl-popup-section-label">Note</div>
+                <p class="syl-popup-paragraph">${escapeHtml(String(appCourse.note))}</p>
+              </div>
+            `);
+          }
+
+          bodyEl.innerHTML = sections.join('') || `<div class="syl-popup-section-card"><p class="syl-popup-paragraph">No curriculum content available.</p></div>`;
+        }
+      } else {
+        // Fallback only if app syllabus dataset could not be loaded or matched
+        const legacyUnits = course && course.contents ? window.SyllabusHelper.parseCourseUnits(course.contents) : [];
+        const targetUnits = isChapterMode
+          ? legacyUnits.filter(u => Number(u.num) === Number(filterUnitNum))
+          : legacyUnits;
+
+        metaRow.innerHTML = `
+          <span class="syl-popup-code-badge">${escapeHtml(displayCode)}</span>
+          <span class="syl-popup-meta-text">${escapeHtml(isChapterMode ? `Unit ${filterUnitNum}` : 'Curriculum Overview')}</span>
+        `;
+        titleEl.textContent = isChapterMode ? (chapterTitle || `Unit ${filterUnitNum}`) : ((course && course.title) || 'Syllabus');
+
+        bodyEl.innerHTML = targetUnits.length
+          ? targetUnits.map(u => renderSyllabusUnitCardHtml({
+              unitNumber: u.num,
+              title: u.title,
+              hours: u.hrs,
+              topics: u.topics || []
+            })).join('')
+          : `<div class="syl-popup-section-card"><p class="syl-popup-paragraph">Syllabus details are not available for this subject.</p></div>`;
+      }
+
+      bodyEl.scrollTop = 0;
+      overlay.classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    async function openLibrarySyllabusModal(courseOrTitle, filterUnitNum = null, chapterTitle = '', viewMode = 'standard') {
+      await ensureAppSyllabusData();
+      const targetCourse = getCourseLookupTarget(courseOrTitle);
+      if (!targetCourse) return;
+      ACTIVE_SYLLABUS_MODAL_STATE = {
+        course: targetCourse,
+        filterUnitNum: (filterUnitNum !== undefined && filterUnitNum !== null && String(filterUnitNum).trim() !== '') ? Number(filterUnitNum) : null,
+        chapterTitle: chapterTitle || '',
+        viewMode: viewMode || 'standard'
+      };
+      renderLibrarySyllabusModal();
+    }
+
+    function openDrawerSubjectSyllabus(event) {
+      if (event) event.stopPropagation();
+      if (!CURRENT_DRAWER_COURSE) return;
+      openLibrarySyllabusModal(CURRENT_DRAWER_COURSE, null, '', 'standard');
+    }
+
+    function openDrawerChapterSyllabus(unitNum, chapterTitle, event) {
+      if (event) event.stopPropagation();
+      if (!CURRENT_DRAWER_COURSE) return;
+      openLibrarySyllabusModal(CURRENT_DRAWER_COURSE, unitNum, chapterTitle, 'standard');
+    }
+
+    function openDrawerLabSyllabus(labTitle, event) {
+      if (event) event.stopPropagation();
+      if (!CURRENT_DRAWER_COURSE) return;
+      openLibrarySyllabusModal(CURRENT_DRAWER_COURSE, null, labTitle || 'Laboratory Work', 'lab');
+    }
+
+    function openCourseSyllabusByTitle(courseTitle, courseCode, event) {
+      if (event) event.stopPropagation();
+      const course = getCourseLookupTarget(courseTitle, courseCode);
+      if (course) openLibrarySyllabusModal(course, null, '', 'standard');
+    }
+
+    function openSearchChapterSyllabus(courseTitle, courseCode, unitNum, chapterTitle, event) {
+      if (event) event.stopPropagation();
+      const course = getCourseLookupTarget(courseTitle, courseCode);
+      if (course) openLibrarySyllabusModal(course, unitNum, chapterTitle, 'standard');
+    }
+
+    function switchSyllabusPopupToFullSubject() {
+      if (!ACTIVE_SYLLABUS_MODAL_STATE) return;
+      ACTIVE_SYLLABUS_MODAL_STATE.filterUnitNum = null;
+      ACTIVE_SYLLABUS_MODAL_STATE.viewMode = 'standard';
+      renderLibrarySyllabusModal();
+    }
+
+    function closeLibrarySyllabusModal() {
+      const overlay = document.getElementById('syllabusPopupOverlay');
+      if (overlay) overlay.classList.remove('open');
+      ACTIVE_SYLLABUS_MODAL_STATE = null;
+      const drawerOverlay = document.getElementById('drawerOverlay');
+      if (!drawerOverlay || !drawerOverlay.classList.contains('open')) {
+        document.body.style.overflow = '';
+      }
+    }
+
     async function init() {
       const container = document.getElementById('mainContentContainer');
       const switcher = document.getElementById('semSwitcher');
@@ -4009,8 +4809,11 @@
           syncCustomCourses();
           renderView();
         };
-        const [sData, statsRes, filesRes, academicCtx] = await Promise.all([
+        const [sData, appSData, statsRes, filesRes, academicCtx] = await Promise.all([
           window.SyllabusHelper.loadSyllabusData(() => { SEMESTER_LIST = window.SyllabusHelper.getFormattedSemesters(SYLLABUS_DATA); onBgLibraryUpdate(); }),
+          window.SyllabusHelper.loadAppSyllabusData
+            ? window.SyllabusHelper.loadAppSyllabusData((nextAppData) => { APP_SYLLABUS_DATA = nextAppData; onBgLibraryUpdate(); })
+            : Promise.resolve(null),
           safeFetchJson('/api/library/stats', [], { onUpdate: (d) => { FILE_STATS = d || []; onBgLibraryUpdate(); } }),
           safeFetchJson('/api/files', [], { onUpdate: (d) => { ALL_FILES = d || []; onBgLibraryUpdate(); } }),
           window.AcademicContext ? window.AcademicContext.getAcademicContext() : null
@@ -4054,6 +4857,7 @@
         if (searchPill) searchPill.style.display = 'flex';
 
         SYLLABUS_DATA = sData;
+        APP_SYLLABUS_DATA = appSData;
         SEMESTER_LIST = window.SyllabusHelper.getFormattedSemesters(sData);
         FILE_STATS = statsRes || [];
         ALL_FILES = filesRes || [];
@@ -4878,8 +5682,9 @@
       const matchChapters = [];
       const seenChapters = new Set();
       scopedSearchCourses.forEach(c => {
-        if (c.contents) {
-          const units = window.SyllabusHelper.parseCourseUnits(c.contents);
+        const units = getPreferredCourseUnits(c);
+        if (units.length) {
+          const appMatch = findAppCourseForLibrary(c);
           units.forEach(u => {
             const uTitleMatch = u.title.toLowerCase().includes(q);
             const uTopicsMatch = u.topics && u.topics.some(t => t.toLowerCase().includes(q));
@@ -4890,10 +5695,13 @@
                 matchChapters.push({
                   courseTitle: c.title,
                   courseCode: c.code,
+                  rawSemester: c.rawSemester,
                   semLabel: SEM_MAP[c.rawSemester] || c.rawSemester,
                   unitNum: u.num,
                   unitTitle: u.title,
-                  hrs: u.hrs
+                  hrs: u.hrs,
+                  isCustom: Boolean(c.isCustom),
+                  hasAppSyllabus: Boolean(appMatch)
                 });
               }
             }
@@ -4904,17 +5712,23 @@
       // Also match any custom chapters from uploaded files
       (ALL_FILES || []).forEach(f => {
         if (f.chapter && f.chapter.toLowerCase().includes(q) && f.subject) {
-          const course = scopedSearchCourses.find(c => c.title.toLowerCase() === f.subject.toLowerCase()) || { code: 'COURSE', rawSemester: f.semester || ACTIVE_SEM };
+          const course = scopedSearchCourses.find(c => c.title.toLowerCase() === f.subject.toLowerCase()) || { title: f.subject, code: 'COURSE', rawSemester: f.semester || ACTIVE_SEM, isCustom: true };
           const key = `${f.subject}::${f.chapter}`;
           if (!seenChapters.has(key)) {
             seenChapters.add(key);
+            const appMatch = findAppCourseForLibrary(course);
+            const parsedNum = parseUnitNumberFromLabel(f.chapter);
+            const validAppUnit = (appMatch && parsedNum && (appMatch.units || []).some(u => Number(u.unitNumber) === parsedNum)) ? String(parsedNum) : null;
             matchChapters.push({
               courseTitle: f.subject,
               courseCode: course.code || 'COURSE',
+              rawSemester: course.rawSemester || f.semester || ACTIVE_SEM,
               semLabel: SEM_MAP[course.rawSemester] || course.rawSemester || 'Semester',
-              unitNum: null,
+              unitNum: validAppUnit,
               unitTitle: f.chapter,
-              hrs: ''
+              hrs: '',
+              isCustom: Boolean(course.isCustom),
+              hasAppSyllabus: Boolean(appMatch)
             });
           }
         }
@@ -4993,7 +5807,8 @@
                       ${ch.unitNum ? `Unit ${ch.unitNum}: ` : ''}${escapeHtml(ch.unitTitle)} ${ch.hrs ? `<span style="font-size:12px; font-weight:500; color:var(--text-muted);">(${escapeHtml(ch.hrs)})</span>` : ''}
                     </p>
                   </div>
-                  <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex-shrink:0;">
+                    ${renderSearchChapterSyllabusBtnHtml(ch)}
                     <button type="button" class="ask-kyana-chapter-btn" onclick="openDrawerAndAskKyana('${escapeJs(ch.courseTitle)}', '${escapeJs(ch.courseCode || '')}', '${escapeJs(ch.rawSemester || '')}', '${escapeJs(String(ch.unitNum || ''))}', '${escapeJs(ch.unitNum ? `Unit ${ch.unitNum}: ${ch.unitTitle}` : ch.unitTitle)}', event)" title="Open all notes of this chapter on the left and ask Kyana AI on the right">
                       <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/></svg>
                       <span>Ask Kyana AI</span>
@@ -5052,14 +5867,22 @@
     }
 
     function renderCourseCard(c) {
-      const units = c.contents ? window.SyllabusHelper.parseCourseUnits(c.contents) : [];
+      const units = getPreferredCourseUnits(c);
       const semLabel = SEM_MAP[c.rawSemester] || c.rawSemester;
+      const appCourse = findAppCourseForLibrary(c);
+      const showCardSyllabusBtn = Boolean(appCourse || (!c.isCustom && units.length > 0));
 
       return `
         <div class="course-card-minimal" onclick="openDrawer('${escapeJs(c.title)}')">
           <div>
             <div class="course-card-head">
               <span class="course-code-badge">${escapeHtml(c.code || 'COURSE')}</span>
+              ${showCardSyllabusBtn ? `
+                <button type="button" class="view-syllabus-pill-btn card-syllabus-btn" onclick="openCourseSyllabusByTitle('${escapeJs(c.title)}', '${escapeJs(c.code || '')}', event)" title="View subject syllabus">
+                  ${renderSyllabusBookIconSvg(11)}
+                  <span>View Syllabus</span>
+                </button>
+              ` : ''}
             </div>
             <h3 class="course-name-clean">${escapeHtml(c.title)}</h3>
           </div>
@@ -5095,9 +5918,14 @@
       }
     });
 
-    // Escape key closes preview first, then drawer
+    // Escape key closes syllabus popup first, then preview, then drawer
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        const syllabusOverlay = document.getElementById('syllabusPopupOverlay');
+        if (syllabusOverlay && syllabusOverlay.classList.contains('open')) {
+          closeLibrarySyllabusModal();
+          return;
+        }
         const workspace = document.getElementById('drawerWorkspace');
         if (workspace && workspace.classList.contains('fullscreen-preview')) {
           togglePreviewFullscreen();
@@ -5405,7 +6233,9 @@
       const semLabel = SEM_MAP[course.rawSemester] || course.semester || course.rawSemester;
 
       document.getElementById('dCourseCode').textContent = course.code || 'COURSE';
-      document.getElementById('dCourseMeta').textContent = `${semLabel} · ${course.credit || '—'} Credits`;
+      const rawCredit = String(course.credit || '').trim();
+      const metaCredit = rawCredit ? (/credit/i.test(rawCredit) ? rawCredit : `${rawCredit} Credits`) : '— Credits';
+      document.getElementById('dCourseMeta').textContent = `${semLabel} · ${metaCredit}`;
       const dCourseTitleEl = document.getElementById('dCourseTitle');
       if (dCourseTitleEl) {
         dCourseTitleEl.textContent = course.title;
@@ -5454,6 +6284,15 @@
         dUploadBtn.onclick = () => openDirectUploadModal(course.title, course.rawSemester);
       }
 
+      const dViewSyllabusBtn = document.getElementById('dViewSyllabusBtn');
+      const syncDrawerSyllabusBtn = () => {
+        if (!dViewSyllabusBtn) return;
+        const appMatch = findAppCourseForLibrary(course);
+        const canView = Boolean(appMatch || (!course.isCustom && course.contents));
+        dViewSyllabusBtn.style.display = canView ? 'inline-flex' : 'none';
+      };
+      syncDrawerSyllabusBtn();
+
       const dAddChapterFooter = document.getElementById('dAddChapterFooter');
       if (dAddChapterFooter) {
         dAddChapterFooter.style.display = canManageThisCourse ? 'flex' : 'none';
@@ -5474,11 +6313,13 @@
       `;
       overlay.classList.add('open');
 
-      const units = course.contents ? window.SyllabusHelper.parseCourseUnits(course.contents) : [];
       const [files, customChapRes] = await Promise.all([
         safeFetchJson(`/api/library/files?subject=${encodeURIComponent(course.title)}`, []),
-        safeFetchJson(`/api/library/custom-chapters?subject=${encodeURIComponent(course.title)}&code=${encodeURIComponent(course.code || '')}`, { chapters: [], overrides: [] })
+        safeFetchJson(`/api/library/custom-chapters?subject=${encodeURIComponent(course.title)}&code=${encodeURIComponent(course.code || '')}`, { chapters: [], overrides: [] }),
+        ensureAppSyllabusData()
       ]);
+      syncDrawerSyllabusBtn();
+      const units = getPreferredCourseUnits(course);
       CURRENT_DRAWER_FILES = (files || []).map(f => ({
         ...f,
         canDelete: Boolean(f.canDelete || canManageThisCourse)
@@ -5577,8 +6418,9 @@
         html += `
           <div class="clean-unit-row ${isOpen ? 'open' : ''}" data-unit-chapter="${escapeHtml(displayUnitLabel)}" data-original-chapter="${escapeHtml(originalUnitLabel)}">
             <div class="clean-unit-head" onclick="this.parentElement.classList.toggle('open')">
-              <span>${escapeHtml(displayUnitLabel)}</span>
-              <div style="display:flex; align-items:center; gap:8px;">
+              <span class="clean-unit-head-title">${escapeHtml(displayUnitLabel)}</span>
+              <div class="clean-unit-head-actions">
+                ${renderViewSyllabusChapterBtnHtml(course, u.num, displayUnitLabel)}
                 ${renderAskKyanaChapterBtnHtml(course.title, course.code, course.rawSemester, u.num, displayUnitLabel, uFiles.map(f => f.id))}
                 ${canManageThisCourse ? renderChapterThreeDotMenuHtml(course.title, course.code, displayUnitLabel, originalUnitLabel, uFiles.map(f => f.id)) : ''}
               </div>
@@ -5651,8 +6493,9 @@
         html += `
           <div class="clean-unit-row ${isOpen ? 'open' : ''}" data-unit-chapter="${escapeHtml(chapName)}" data-original-chapter="${escapeHtml(chapName)}">
             <div class="clean-unit-head" onclick="this.parentElement.classList.toggle('open')">
-              <span>${escapeHtml(chapName)}</span>
-              <div style="display:flex; align-items:center; gap:8px;">
+              <span class="clean-unit-head-title">${escapeHtml(chapName)}</span>
+              <div class="clean-unit-head-actions">
+                ${renderViewSyllabusChapterBtnHtml(course, null, chapName)}
                 ${renderAskKyanaChapterBtnHtml(course.title, course.code, course.rawSemester, '', chapName, cFiles.map(f => f.id))}
                 ${canManageThisCourse ? renderChapterThreeDotMenuHtml(course.title, course.code, chapName, chapName, cFiles.map(f => f.id)) : ''}
               </div>
@@ -5687,8 +6530,9 @@
         html += `
           <div class="clean-unit-row open" data-unit-chapter="${escapeHtml(labDisplayLabel)}" data-original-chapter="${escapeHtml(labOrigKey)}">
             <div class="clean-unit-head" onclick="this.parentElement.classList.toggle('open')">
-              <span>${escapeHtml(labDisplayLabel)}</span>
-              <div style="display:flex; align-items:center; gap:8px;">
+              <span class="clean-unit-head-title">${escapeHtml(labDisplayLabel)}</span>
+              <div class="clean-unit-head-actions">
+                ${renderViewSyllabusLabBtnHtml(course, labDisplayLabel)}
                 ${renderAskKyanaChapterBtnHtml(course.title, course.code, course.rawSemester, '', labDisplayLabel, labFiles.map(f => f.id))}
                 ${canManageThisCourse ? renderChapterThreeDotMenuHtml(course.title, course.code, labDisplayLabel, labOrigKey, labFiles.map(f => f.id)) : ''}
               </div>
@@ -5716,8 +6560,8 @@
         html += `
           <div class="clean-unit-row open" data-unit-chapter="${escapeHtml(genDisplayLabel)}" data-original-chapter="${escapeHtml(genOrigKey)}">
             <div class="clean-unit-head" onclick="this.parentElement.classList.toggle('open')">
-              <span>${escapeHtml(genDisplayLabel)}</span>
-              <div style="display:flex; align-items:center; gap:8px;">
+              <span class="clean-unit-head-title">${escapeHtml(genDisplayLabel)}</span>
+              <div class="clean-unit-head-actions">
                 ${renderAskKyanaChapterBtnHtml(course.title, course.code, course.rawSemester, '', genDisplayLabel, general.map(f => f.id))}
                 ${canManageThisCourse ? renderChapterThreeDotMenuHtml(course.title, course.code, genDisplayLabel, genOrigKey, general.map(f => f.id)) : ''}
               </div>
@@ -6764,8 +7608,8 @@
           return;
         }
 
-        const course = window.SyllabusHelper.findCourse(SYLLABUS_DATA, val) || (ALL_COURSES || []).find(c => (c.title || '').toLowerCase() === val.toLowerCase());
-        const units = course && course.contents ? window.SyllabusHelper.parseCourseUnits(course.contents) : [];
+        const course = (ALL_COURSES || []).find(c => (c.title || '').toLowerCase() === val.toLowerCase()) || window.SyllabusHelper.findCourse(SYLLABUS_DATA, val);
+        const units = course ? getPreferredCourseUnits(course) : [];
 
         // Find existing custom chapters for this subject
         const existingChapters = new Set();

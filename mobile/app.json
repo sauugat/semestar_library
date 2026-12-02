@@ -70,7 +70,8 @@
         {
           "icon": "./assets/images/android-icon-monochrome.png",
           "color": "#000000",
-          "defaultChannel": "default"
+          "defaultChannel": "default",
+          "enableRemoteNotifications": false
         }
       ],
       [

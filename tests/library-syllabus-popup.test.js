@@ -615,16 +615,114 @@ test('API /api/library/syllabus-progress persists strictly per user (teacher vs 
   assert.deepStrictEqual((await t1All.json()).progressBySubject, {
     [subjKey]: ['unit:2:topic:1']
   });
+
+  // 7. Per-user custom & edited topics (/api/library/syllabus-topics)
+  const unauthTopicsGet = await fetch(`${baseUrl}/api/library/syllabus-topics?subjectKey=${encodeURIComponent(subjKey)}`);
+  assert.equal(unauthTopicsGet.status, 401);
+
+  const emptyTextTopicPost = await fetch(`${baseUrl}/api/library/syllabus-topics`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t1Token}` },
+    body: JSON.stringify({ subjectKey: subjKey, topicKey: 'unit:2:topic:0', unitNumber: 2, topicText: '   ', isCustom: false })
+  });
+  assert.equal(emptyTextTopicPost.status, 400);
+
+  // Teacher 1 edits a canonical topic and adds a custom topic
+  const t1EditCanonical = await fetch(`${baseUrl}/api/library/syllabus-topics`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t1Token}` },
+    body: JSON.stringify({
+      subjectKey: subjKey,
+      topicKey: 'unit:2:topic:0',
+      unitNumber: 2,
+      topicText: '2.1 Agile & Lean Methods (Teacher 1 Edit)',
+      isCustom: false
+    })
+  });
+  assert.equal(t1EditCanonical.status, 200);
+  const t1EditBody = await t1EditCanonical.json();
+  assert.deepStrictEqual(t1EditBody.topicOverrides, {
+    'unit:2:topic:0': '2.1 Agile & Lean Methods (Teacher 1 Edit)'
+  });
+
+  const t1AddCustom = await fetch(`${baseUrl}/api/library/syllabus-topics`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t1Token}` },
+    body: JSON.stringify({
+      subjectKey: subjKey,
+      topicKey: 'custom:t1_kanban_1',
+      unitNumber: 2,
+      topicText: 'Kanban Flow & Cycle Time (Teacher 1 Only)',
+      isCustom: true
+    })
+  });
+  assert.equal(t1AddCustom.status, 200);
+  const t1AddBody = await t1AddCustom.json();
+  assert.equal(t1AddBody.customTopics.length, 1);
+  assert.equal(t1AddBody.customTopics[0].topicKey, 'custom:t1_kanban_1');
+
+  // Mark Teacher 1's custom topic complete, then verify Teacher 2 & Student 1 do NOT see edits or custom topics
+  await fetch(`${baseUrl}/api/library/syllabus-progress`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t1Token}` },
+    body: JSON.stringify({ subjectKey: subjKey, topicKey: 'custom:t1_kanban_1', unitNumber: 2, topicText: 'Kanban Flow & Cycle Time (Teacher 1 Only)', completed: true })
+  });
+
+  const t2TopicsGet = await fetch(`${baseUrl}/api/library/syllabus-topics?subjectKey=${encodeURIComponent(subjKey)}`, {
+    headers: { Authorization: `Bearer ${t2Token}` }
+  });
+  assert.equal(t2TopicsGet.status, 200);
+  const t2TopicsBody = await t2TopicsGet.json();
+  assert.deepStrictEqual(t2TopicsBody.topicOverrides, {});
+  assert.deepStrictEqual(t2TopicsBody.customTopics, []);
+
+  const s1TopicsGet = await fetch(`${baseUrl}/api/library/syllabus-topics?subjectKey=${encodeURIComponent(subjKey)}`, {
+    headers: { Authorization: `Bearer ${s1Token}` }
+  });
+  assert.equal(s1TopicsGet.status, 200);
+  const s1TopicsBody = await s1TopicsGet.json();
+  assert.deepStrictEqual(s1TopicsBody.topicOverrides, {});
+  assert.deepStrictEqual(s1TopicsBody.customTopics, []);
+
+  // Student 1 adds their own custom topic independently
+  const s1AddCustom = await fetch(`${baseUrl}/api/library/syllabus-topics`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s1Token}` },
+    body: JSON.stringify({
+      subjectKey: subjKey,
+      unitNumber: 2,
+      topicText: 'Student 1 Mock Exam Question Bank',
+      isCustom: true
+    })
+  });
+  assert.equal(s1AddCustom.status, 200);
+  const s1AddBody = await s1AddCustom.json();
+  assert.equal(s1AddBody.customTopics.length, 1);
+  assert.match(s1AddBody.topic.topicKey, /^custom:/);
+
+  // Teacher 1 sees only Teacher 1's customization, and deletes custom topic cleanly (removing progress too)
+  const t1TopicsDel = await fetch(`${baseUrl}/api/library/syllabus-topics`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t1Token}` },
+    body: JSON.stringify({ subjectKey: subjKey, topicKey: 'custom:t1_kanban_1' })
+  });
+  assert.equal(t1TopicsDel.status, 200);
+  const t1DelBody = await t1TopicsDel.json();
+  assert.deepStrictEqual(t1DelBody.customTopics, []);
+  assert.deepStrictEqual(t1DelBody.completedTopics, ['unit:2:topic:1']);
 });
 
-test('PostgreSQL (PGlite) schema & UPSERT/DELETE compatibility for syllabus_topic_progress', async () => {
+test('PostgreSQL (PGlite) schema & UPSERT/DELETE compatibility for syllabus_topic_progress and syllabus_user_topics', async () => {
   const { PGlite } = require('@electric-sql/pglite');
   const db = require('../db');
   const { createTransactionAdapter } = require('../lib/db-transaction');
   const {
     ensureSyllabusProgressSchema,
     getUserSyllabusProgress,
-    saveUserSyllabusProgressUpdates
+    saveUserSyllabusProgressUpdates,
+    getUserSyllabusTopics,
+    saveUserSyllabusTopic,
+    deleteUserSyllabusTopic
   } = require('../lib/syllabus-progress');
 
   const pg = new PGlite();
@@ -671,5 +769,31 @@ test('PostgreSQL (PGlite) schema & UPSERT/DELETE compatibility for syllabus_topi
   // Student remains isolated
   const studentProg = await getUserSyllabusProgress(pgDb, 'pg_student_1', subjKey);
   assert.deepStrictEqual(studentProg.completedTopics, []);
+
+  // Per-user topics in PostgreSQL
+  const pgTopicEdit = await saveUserSyllabusTopic(pgDb, 'pg_teacher_1', {
+    subjectKey: subjKey,
+    topicKey: 'unit:2:topic:0',
+    unitNumber: 2,
+    topicText: 'PG Custom Canonical Edit',
+    isCustom: false
+  });
+  assert.deepStrictEqual(pgTopicEdit.topicOverrides, { 'unit:2:topic:0': 'PG Custom Canonical Edit' });
+
+  const pgTopicAdd = await saveUserSyllabusTopic(pgDb, 'pg_teacher_1', {
+    subjectKey: subjKey,
+    topicKey: 'custom:pg_extra_1',
+    unitNumber: 2,
+    topicText: 'PG Added Topic',
+    isCustom: true
+  });
+  assert.equal(pgTopicAdd.customTopics.length, 1);
+
+  const pgStudentTopics = await getUserSyllabusTopics(pgDb, 'pg_student_1', subjKey);
+  assert.deepStrictEqual(pgStudentTopics.topicOverrides, {});
+  assert.deepStrictEqual(pgStudentTopics.customTopics, []);
+
+  const pgDeleted = await deleteUserSyllabusTopic(pgDb, 'pg_teacher_1', subjKey, 'custom:pg_extra_1');
+  assert.deepStrictEqual(pgDeleted.customTopics, []);
 });
 

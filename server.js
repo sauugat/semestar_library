@@ -4984,7 +4984,10 @@ app.post('/api/library/files/reorder', requireLogin, async (req, res) => {
 const {
   ensureSyllabusProgressSchema,
   getUserSyllabusProgress,
-  saveUserSyllabusProgressUpdates
+  saveUserSyllabusProgressUpdates,
+  getUserSyllabusTopics,
+  saveUserSyllabusTopic,
+  deleteUserSyllabusTopic
 } = require('./lib/syllabus-progress');
 
 let syllabusProgressSchemaReady = null;
@@ -5031,6 +5034,43 @@ app.post('/api/library/syllabus-progress', requireLogin, async (req, res) => {
     res.json(result);
   } catch (err) {
     res.status(err.status || 400).json({ message: err.message || 'Could not save syllabus progress.' });
+  }
+});
+
+app.get('/api/library/syllabus-topics', requireLogin, async (req, res) => {
+  try {
+    await ensureSyllabusProgressReady();
+    const callerId = req.user?.studentId || req.student?.studentId || req.session?.studentId;
+    const subjectKey = req.query.subjectKey ? String(req.query.subjectKey).trim() : null;
+    const result = await getUserSyllabusTopics(db, callerId, subjectKey);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(result);
+  } catch (err) {
+    res.status(err.status || 400).json({ message: err.message || 'Could not load custom syllabus topics.' });
+  }
+});
+
+app.post('/api/library/syllabus-topics', requireLogin, async (req, res) => {
+  try {
+    await ensureSyllabusProgressReady();
+    const callerId = req.user?.studentId || req.student?.studentId || req.session?.studentId;
+    const result = await saveUserSyllabusTopic(db, callerId, req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(err.status || 400).json({ message: err.message || 'Could not save syllabus topic.' });
+  }
+});
+
+app.delete('/api/library/syllabus-topics', requireLogin, async (req, res) => {
+  try {
+    await ensureSyllabusProgressReady();
+    const callerId = req.user?.studentId || req.student?.studentId || req.session?.studentId;
+    const subjectKey = req.body?.subjectKey || req.query?.subjectKey;
+    const topicKey = req.body?.topicKey || req.query?.topicKey;
+    const result = await deleteUserSyllabusTopic(db, callerId, subjectKey, topicKey);
+    res.json(result);
+  } catch (err) {
+    res.status(err.status || 400).json({ message: err.message || 'Could not delete syllabus topic.' });
   }
 });
 

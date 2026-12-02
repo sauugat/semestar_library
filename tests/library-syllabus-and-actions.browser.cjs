@@ -187,7 +187,101 @@ const { ensureSyllabusProgressSchema } = require('../lib/syllabus-progress');
     await teacherPage.locator('.syl-unit-mark-btn').click();
     await teacherPage.waitForFunction(() => document.querySelector('.syl-progress-summary-count')?.textContent?.includes('5 / 5'));
 
-    // Reload as teacher and verify 5/5 persisted + mobile viewport check
+    // === 3. DARK MODE CONTRAST, FULL-SUBJECT SCROLL & ANTI-FLICKER ===
+    // Switch to dark mode dynamically and open Full Subject syllabus
+    await teacherPage.evaluate(() => {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      document.body.classList.add('dark-mode');
+      try { localStorage.setItem('theme', 'dark'); } catch (_) {}
+    });
+    await teacherPage.locator('#syllabusPopupFullBtn').click();
+    await teacherPage.waitForFunction(() => document.querySelectorAll('.syl-popup-section-card').length >= 6);
+
+    const darkMetrics = await teacherPage.evaluate(() => {
+      const card = document.querySelector('.syllabus-popup-card');
+      const pill = document.querySelector('.syl-unit-progress-pill.all-done');
+      const bodyEl = document.getElementById('syllabusPopupBody');
+      if (bodyEl) bodyEl.scrollTop = bodyEl.scrollHeight;
+      const pillStyle = pill ? getComputedStyle(pill) : null;
+      const cardStyle = card ? getComputedStyle(card) : null;
+      const cards = Array.from(document.querySelectorAll('.syl-popup-section-card'));
+      const lastCardRect = cards.length ? cards[cards.length - 1].getBoundingClientRect() : null;
+      const bodyRect = bodyEl ? bodyEl.getBoundingClientRect() : null;
+      return {
+        pillText: pill ? pill.textContent.trim() : null,
+        pillColor: pillStyle ? pillStyle.color : null,
+        pillBg: pillStyle ? pillStyle.backgroundColor : null,
+        cardTransform: cardStyle ? cardStyle.transform : null,
+        cardOverflow: cardStyle ? cardStyle.overflow : null,
+        lastCardVisibleInsideBody: Boolean(lastCardRect && bodyRect && lastCardRect.top < bodyRect.bottom && lastCardRect.bottom > bodyRect.top)
+      };
+    });
+    assert.equal(darkMetrics.pillText, '5/5');
+    assert.notEqual(darkMetrics.pillColor, darkMetrics.pillBg, 'Dark-mode all-done pill text must contrast with background');
+    assert.equal(darkMetrics.pillBg, 'rgb(244, 244, 245)');
+    assert.equal(darkMetrics.pillColor, 'rgb(9, 9, 11)');
+    assert.equal(darkMetrics.cardTransform, 'none', 'Open syllabus popup card should not hold a transform layer');
+    assert.equal(darkMetrics.lastCardVisibleInsideBody, true, 'Scrolled bottom card must render cleanly inside popup body');
+
+    // Clear Unit 2, then rapid-click 3 checkboxes back-to-back in-place with zero childList DOM rebuilds or flickers
+    const unit2CardInFull = teacherPage.locator('.syl-popup-section-card', { hasText: 'Agile Software Development' });
+    await unit2CardInFull.locator('.syl-unit-mark-btn').click();
+    await teacherPage.waitForFunction(() => {
+      const card = Array.from(document.querySelectorAll('.syl-popup-section-card')).find(c => c.textContent.includes('Agile Software Development'));
+      return card && card.querySelector('.syl-unit-progress-pill')?.textContent?.trim() === '0/5';
+    });
+
+    await teacherPage.evaluate(() => {
+      window.__sylBodyRebuilds = 0;
+      const bodyEl = document.getElementById('syllabusPopupBody');
+      const obs = new MutationObserver((mutations) => {
+        if (mutations.some(m => m.type === 'childList' && m.addedNodes.length > 0)) {
+          window.__sylBodyRebuilds += 1;
+        }
+      });
+      obs.observe(bodyEl, { childList: true });
+      window.__sylObs = obs;
+    });
+
+    const unit2CheckItems = unit2CardInFull.locator('.syl-popup-topic-item');
+    await unit2CheckItems.nth(0).click();
+    await unit2CheckItems.nth(1).click();
+    await unit2CheckItems.nth(2).click();
+    await unit2CheckItems.nth(1).click(); // toggle #2 back off immediately
+
+    const rapidState = await teacherPage.evaluate(() => {
+      if (window.__sylObs) window.__sylObs.disconnect();
+      const card = Array.from(document.querySelectorAll('.syl-popup-section-card')).find(c => c.textContent.includes('Agile Software Development'));
+      const inputs = Array.from(card.querySelectorAll('.syl-topic-checkbox-input'));
+      return {
+        rebuilds: window.__sylBodyRebuilds,
+        checkedFlags: inputs.slice(0, 3).map(i => i.checked),
+        pill: card.querySelector('.syl-unit-progress-pill')?.textContent?.trim()
+      };
+    });
+    assert.equal(rapidState.rebuilds, 0, 'Rapid topic clicks must update in-place without tearing down #syllabusPopupBody');
+    assert.deepStrictEqual(rapidState.checkedFlags, [true, false, true], 'Rapid ticks must update optimistically at 0ms without reverting');
+    assert.equal(rapidState.pill, '2/5');
+
+    // === 4. PER-USER EDIT EXISTING & ADD CUSTOM TOPIC IN UI ===
+    // Teacher edits topic 0 in Unit 2
+    await unit2CardInFull.locator('.syl-topic-edit-btn').first().click({ force: true });
+    await unit2CardInFull.locator('.syl-topic-edit-input').fill('2.1 Agile & Extreme Programming (Teacher Custom)');
+    await unit2CardInFull.locator('.syl-topic-inline-btn.primary', { hasText: 'Save' }).click();
+    await teacherPage.waitForFunction(() => document.body.innerText.includes('2.1 Agile & Extreme Programming (Teacher Custom)'));
+
+    // Teacher adds a custom topic to Unit 2 and checks it
+    await unit2CardInFull.locator('.syl-add-topic-trigger').click();
+    await unit2CardInFull.locator('.syl-topic-add-input').fill('Extra Kanban Velocity Lab (Teacher Only)');
+    await unit2CardInFull.locator('.syl-topic-inline-btn.primary', { hasText: 'Add' }).click();
+    await teacherPage.waitForFunction(() => document.body.innerText.includes('Extra Kanban Velocity Lab (Teacher Only)'));
+    await unit2CardInFull.locator('.syl-popup-topic-item', { hasText: 'Extra Kanban Velocity Lab (Teacher Only)' }).click();
+    await teacherPage.waitForFunction(() => {
+      const card = Array.from(document.querySelectorAll('.syl-popup-section-card')).find(c => c.textContent.includes('Agile Software Development'));
+      return card && card.querySelector('.syl-unit-progress-pill')?.textContent?.trim() === '3/6';
+    });
+
+    // Reload as teacher & verify custom/edited topic and checked state all persisted + mobile viewport check
     await teacherPage.setViewportSize({ width: 390, height: 844 });
     await teacherPage.reload();
     const unit2Mobile = teacherPage.locator('.clean-unit-row', { hasText: 'Unit 2: Agile Software Development' });
@@ -195,10 +289,37 @@ const { ensureSyllabusProgressSchema } = require('../lib/syllabus-progress');
     if (!(await unit2Mobile.evaluate(el => el.classList.contains('open')))) {
       await unit2Mobile.locator('.clean-unit-head').click();
     }
+    await unit2Mobile.locator('.view-syllabus-pill-btn').click();
+    await teacherPage.locator('#syllabusPopupOverlay.open').waitFor();
+    await teacherPage.waitForFunction(() =>
+      document.body.innerText.includes('2.1 Agile & Extreme Programming (Teacher Custom)') &&
+      document.body.innerText.includes('Extra Kanban Velocity Lab (Teacher Only)') &&
+      document.querySelector('.syl-unit-progress-pill')?.textContent?.trim() === '3/6'
+    );
+    await teacherPage.locator('#syllabusPopupCloseBtn').click();
+
     const mobileRow = unit2Mobile.locator('.clean-file-item').first();
     await mobileRow.locator('.file-menu-trigger').click();
     assert.equal(await mobileRow.locator('.file-dropdown-menu').isVisible(), true, 'Mobile 3-dot dropdown must not be clipped');
     await teacherCtx.close();
+
+    // Verify Student STILL does NOT see Teacher's topic edit or custom added topic
+    const studentVerifyCtx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+    const studentVerifyPage = await loginPage(studentVerifyCtx, 'browser_student_1', studentPass);
+    await studentVerifyPage.locator('.course-card-minimal', { hasText: 'Software Engineering' }).click();
+    await studentVerifyPage.locator('#drawerOverlay.open').waitFor();
+    const unit2VerifyStudent = studentVerifyPage.locator('.clean-unit-row', { hasText: 'Unit 2: Agile Software Development' });
+    if (!(await unit2VerifyStudent.evaluate(el => el.classList.contains('open')))) {
+      await unit2VerifyStudent.locator('.clean-unit-head').click();
+    }
+    await unit2VerifyStudent.locator('.view-syllabus-pill-btn').click();
+    await studentVerifyPage.locator('#syllabusPopupOverlay.open').waitFor();
+    await studentVerifyPage.waitForFunction(() => document.querySelector('.syl-progress-summary-count')?.textContent?.includes('2 / 5'));
+    const studentBodyText = await studentVerifyPage.locator('#syllabusPopupBody').innerText();
+    assert.match(studentBodyText, /2\.1 Agile methods/);
+    assert.equal(studentBodyText.includes('Extra Kanban Velocity Lab (Teacher Only)'), false, 'Teacher custom topic must remain invisible to students');
+    assert.equal(studentBodyText.includes('2.1 Agile & Extreme Programming (Teacher Custom)'), false, 'Teacher topic edit must remain invisible to students');
+    await studentVerifyCtx.close();
 
     console.log('ALL PLAYWRIGHT LIBRARY UI E2E CHECKS PASSED!');
   } finally {

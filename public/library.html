@@ -3334,9 +3334,7 @@
     .syllabus-popup-overlay {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.62);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      background: rgba(0, 0, 0, 0.72);
       z-index: 2400;
       display: flex;
       align-items: center;
@@ -3363,13 +3361,12 @@
       box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28);
       display: flex;
       flex-direction: column;
-      overflow: hidden;
-      transform: translateY(16px) scale(0.97);
-      transition: transform 0.26s var(--ease-apple);
+      transform: translateY(14px);
+      transition: transform 0.22s var(--ease-apple);
     }
 
     .syllabus-popup-overlay.open .syllabus-popup-card {
-      transform: translateY(0) scale(1);
+      transform: none;
     }
 
     .syllabus-popup-header {
@@ -3379,8 +3376,11 @@
       gap: 14px;
       padding: 18px 20px 15px;
       border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+      border-radius: 21px 21px 0 0;
       background: #ffffff;
       flex-shrink: 0;
+      position: relative;
+      z-index: 2;
     }
 
     .syllabus-popup-head-meta {
@@ -3447,12 +3447,17 @@
     .syllabus-popup-body {
       padding: 16px 20px 26px;
       overflow-y: auto;
-      flex: 1;
+      -webkit-overflow-scrolling: touch;
+      flex: 1 1 auto;
+      min-height: 0;
       overscroll-behavior: contain;
       display: flex;
       flex-direction: column;
       gap: 12px;
       background: #f8f9fa;
+      border-radius: 0 0 21px 21px;
+      position: relative;
+      z-index: 1;
     }
 
     .syl-progress-summary {
@@ -3632,23 +3637,175 @@
       color: #3f3f46;
     }
 
+    .syl-popup-topic-line {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 6px;
+      margin: 0 -8px;
+      padding: 2px 6px 2px 0;
+      border-radius: 9px;
+      transition: background 0.14s ease;
+    }
+
+    .syl-popup-topic-line:hover {
+      background: rgba(17, 24, 39, 0.04);
+    }
+
     .syl-popup-topic-item {
       display: flex;
       align-items: flex-start;
       gap: 10px;
-      padding: 6px 8px;
-      margin: 0 -8px;
+      padding: 5px 8px;
+      flex: 1;
+      min-width: 0;
       border-radius: 9px;
       font-size: 13px;
       line-height: 1.48;
       color: #1f2937;
       cursor: pointer;
       user-select: none;
-      transition: background 0.14s ease;
     }
 
-    .syl-popup-topic-item:hover {
+    .syl-topic-row-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+      padding-top: 3px;
+      opacity: 0.52;
+      transition: opacity 0.14s ease;
+    }
+
+    .syl-popup-topic-line:hover .syl-topic-row-actions,
+    .syl-popup-topic-line:focus-within .syl-topic-row-actions {
+      opacity: 1;
+    }
+
+    .syl-topic-action-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #6b7280;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .syl-topic-action-btn:hover {
+      background: rgba(17, 24, 39, 0.08);
+      color: #111827;
+    }
+
+    .syl-topic-custom-tag {
+      display: inline-flex;
+      align-items: center;
+      margin-left: 6px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(17, 24, 39, 0.07);
+      color: #52525b;
+      font-size: 10px;
+      font-weight: 700;
+      vertical-align: middle;
+      letter-spacing: 0.01em;
+    }
+
+    .syl-topic-inline-editor {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px 8px;
+      margin: 2px -8px;
+      border-radius: 10px;
+      background: #f3f4f6;
+      border: 1px solid rgba(0, 0, 0, 0.12);
+    }
+
+    .syl-topic-inline-input {
+      flex: 1 1 200px;
+      min-width: 0;
+      padding: 6px 10px;
+      border-radius: 7px;
+      border: 1px solid rgba(0, 0, 0, 0.18);
+      background: #ffffff;
+      color: #111827;
+      font-family: inherit;
+      font-size: 13px;
+      line-height: 1.4;
+      outline: none;
+    }
+
+    .syl-topic-inline-input:focus {
+      border-color: #111827;
+    }
+
+    .syl-topic-inline-btn {
+      padding: 5px 10px;
+      border-radius: 7px;
+      border: 1px solid rgba(0, 0, 0, 0.14);
+      background: #ffffff;
+      color: #111827;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .syl-topic-inline-btn.primary {
+      background: #111827;
+      border-color: #111827;
+      color: #ffffff;
+    }
+
+    .syl-topic-inline-btn.danger {
+      color: #b91c1c;
+      border-color: rgba(185, 28, 28, 0.25);
+    }
+
+    .syl-topic-inline-btn:hover {
+      filter: brightness(0.95);
+    }
+
+    .syl-add-topic-wrap {
+      margin-top: 6px;
+      padding-top: 4px;
+    }
+
+    .syl-add-topic-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px dashed rgba(0, 0, 0, 0.22);
+      background: transparent;
+      color: #52525b;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .syl-add-topic-trigger:hover {
       background: rgba(17, 24, 39, 0.04);
+      border-color: rgba(17, 24, 39, 0.45);
+      color: #111827;
+    }
+
+    .syl-progress-subhint {
+      font-size: 11px;
+      color: #6b7280;
+      line-height: 1.35;
     }
 
     .syl-topic-checkbox-input {
@@ -3799,64 +3956,141 @@
       color: #d4d4d8;
     }
 
-    [data-theme="dark"] .syl-popup-topic-item:hover,
-    body.dark-mode .syl-popup-topic-item:hover {
+    [data-theme="dark"] .syl-popup-topic-line:hover,
+    body.dark-mode .syl-popup-topic-line:hover {
       background: rgba(255, 255, 255, 0.06);
     }
 
     [data-theme="dark"] .syl-topic-check-box,
     body.dark-mode .syl-topic-check-box {
       background: #242426;
-      border-color: rgba(255, 255, 255, 0.3);
+      border-color: rgba(255, 255, 255, 0.34);
     }
 
     [data-theme="dark"] .syl-topic-checkbox-input:checked + .syl-topic-check-box,
     body.dark-mode .syl-topic-checkbox-input:checked + .syl-topic-check-box {
-      background: #f4f4f5;
-      border-color: #f4f4f5;
+      background: #f4f4f5 !important;
+      border-color: #f4f4f5 !important;
     }
 
     [data-theme="dark"] .syl-topic-checkbox-input:checked + .syl-topic-check-box svg,
     body.dark-mode .syl-topic-checkbox-input:checked + .syl-topic-check-box svg {
-      stroke: #09090b;
+      stroke: #09090b !important;
     }
 
-    [data-theme="dark"] .syl-popup-topic-item.completed .syl-topic-label-text,
+    html[data-theme="dark"] body .syl-popup-topic-item.completed .syl-topic-label-text,
     body.dark-mode .syl-popup-topic-item.completed .syl-topic-label-text {
-      color: #71717a;
+      color: #71717a !important;
       text-decoration-color: rgba(161, 161, 170, 0.55);
     }
 
-    [data-theme="dark"] .syl-unit-progress-pill,
+    html[data-theme="dark"] body .syl-popup-code-badge,
+    body.dark-mode .syl-popup-code-badge,
+    html[data-theme="dark"] body .syl-popup-unit-badge,
+    body.dark-mode .syl-popup-unit-badge {
+      background: #27272a !important;
+      color: #f4f4f5 !important;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    html[data-theme="dark"] body .syl-unit-progress-pill,
     body.dark-mode .syl-unit-progress-pill {
-      background: #242426;
-      border-color: #3f3f46;
-      color: #d4d4d8;
+      background: #242426 !important;
+      border-color: #3f3f46 !important;
+      color: #d4d4d8 !important;
     }
 
-    [data-theme="dark"] .syl-unit-progress-pill.all-done,
+    html[data-theme="dark"] body .syl-unit-progress-pill.all-done,
     body.dark-mode .syl-unit-progress-pill.all-done {
-      background: #f4f4f5;
-      border-color: #f4f4f5;
-      color: #09090b;
+      background: #f4f4f5 !important;
+      border-color: #f4f4f5 !important;
+      color: #09090b !important;
     }
 
-    [data-theme="dark"] .syl-unit-mark-btn,
+    html[data-theme="dark"] body .syl-unit-mark-btn,
     body.dark-mode .syl-unit-mark-btn {
-      background: #242426;
-      border-color: rgba(255, 255, 255, 0.18);
-      color: #f4f4f5;
+      background: #242426 !important;
+      border-color: rgba(255, 255, 255, 0.18) !important;
+      color: #f4f4f5 !important;
     }
 
-    [data-theme="dark"] .syl-unit-mark-btn:hover,
+    html[data-theme="dark"] body .syl-unit-mark-btn:hover,
     body.dark-mode .syl-unit-mark-btn:hover {
-      background: #323236;
-      border-color: rgba(255, 255, 255, 0.36);
+      background: #323236 !important;
+      border-color: rgba(255, 255, 255, 0.36) !important;
     }
 
     [data-theme="dark"] .syl-popup-topics,
     body.dark-mode .syl-popup-topics {
       border-top-color: #27272a;
+    }
+
+    [data-theme="dark"] .syl-topic-action-btn,
+    body.dark-mode .syl-topic-action-btn {
+      color: #a1a1aa;
+    }
+
+    [data-theme="dark"] .syl-topic-action-btn:hover,
+    body.dark-mode .syl-topic-action-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #f4f4f5;
+    }
+
+    html[data-theme="dark"] body .syl-topic-custom-tag,
+    body.dark-mode .syl-topic-custom-tag {
+      background: rgba(255, 255, 255, 0.1) !important;
+      color: #d4d4d8 !important;
+    }
+
+    [data-theme="dark"] .syl-topic-inline-editor,
+    body.dark-mode .syl-topic-inline-editor {
+      background: #242426;
+      border-color: #3f3f46;
+    }
+
+    [data-theme="dark"] .syl-topic-inline-input,
+    body.dark-mode .syl-topic-inline-input {
+      background: #141416 !important;
+      border-color: #3f3f46 !important;
+      color: #f4f4f5 !important;
+    }
+
+    [data-theme="dark"] .syl-topic-inline-btn,
+    body.dark-mode .syl-topic-inline-btn {
+      background: #18181b;
+      border-color: #3f3f46;
+      color: #f4f4f5;
+    }
+
+    [data-theme="dark"] .syl-topic-inline-btn.primary,
+    body.dark-mode .syl-topic-inline-btn.primary {
+      background: #f4f4f5 !important;
+      border-color: #f4f4f5 !important;
+      color: #09090b !important;
+    }
+
+    [data-theme="dark"] .syl-topic-inline-btn.danger,
+    body.dark-mode .syl-topic-inline-btn.danger {
+      color: #fca5a5 !important;
+      border-color: rgba(252, 165, 165, 0.3) !important;
+    }
+
+    [data-theme="dark"] .syl-add-topic-trigger,
+    body.dark-mode .syl-add-topic-trigger {
+      border-color: rgba(255, 255, 255, 0.2);
+      color: #a1a1aa;
+    }
+
+    [data-theme="dark"] .syl-add-topic-trigger:hover,
+    body.dark-mode .syl-add-topic-trigger:hover {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(255, 255, 255, 0.38);
+      color: #f4f4f5;
+    }
+
+    [data-theme="dark"] .syl-progress-subhint,
+    body.dark-mode .syl-progress-subhint {
+      color: #a1a1aa;
     }
 
     @media (max-width: 768px) {
@@ -3874,10 +4108,12 @@
 
       .syllabus-popup-header {
         padding: 15px 16px 13px;
+        border-radius: 21px 21px 0 0;
       }
 
       .syllabus-popup-body {
         padding: 14px 16px 24px;
+        border-radius: 0;
       }
     }
   </style>
@@ -4505,6 +4741,11 @@
     let ACTIVE_SYLLABUS_MODAL_STATE = null;
     let SYLLABUS_PROGRESS_MAP = new Map();
     let SYLLABUS_PROGRESS_LOADED = false;
+    const SYLLABUS_PROGRESS_DIRTY_MAP = new Map();
+    const SYLLABUS_PROGRESS_FLUSHING_MAP = new Map();
+    const SYLLABUS_PROGRESS_REVISION_MAP = new Map();
+    let SYLLABUS_TOPICS_CUSTOM_MAP = new Map();
+    let SYLLABUS_TOPICS_LOADED = false;
     let ALL_COURSES = [];
     let FILE_STATS = [];
     let ALL_FILES = [];
@@ -4804,6 +5045,119 @@
       return Boolean(set && set.has(topicKey));
     }
 
+    function getSubjectTopicsCustomization(subjectKey) {
+      if (!subjectKey) {
+        return { topicOverrides: new Map(), customTopics: [] };
+      }
+      if (!SYLLABUS_TOPICS_CUSTOM_MAP.has(subjectKey)) {
+        SYLLABUS_TOPICS_CUSTOM_MAP.set(subjectKey, {
+          topicOverrides: new Map(),
+          customTopics: []
+        });
+      }
+      return SYLLABUS_TOPICS_CUSTOM_MAP.get(subjectKey);
+    }
+
+    function setSubjectTopicsCustomization(subjectKey, payload) {
+      if (!subjectKey || !payload || typeof payload !== 'object') return;
+      const overridesMap = new Map();
+      if (payload.topicOverrides && typeof payload.topicOverrides === 'object') {
+        const entries = payload.topicOverrides instanceof Map
+          ? Array.from(payload.topicOverrides.entries())
+          : Object.entries(payload.topicOverrides);
+        entries.forEach(([k, v]) => {
+          if (k && typeof v === 'string' && v.trim()) {
+            overridesMap.set(k, v.trim());
+          }
+        });
+      }
+      const customList = Array.isArray(payload.customTopics)
+        ? payload.customTopics
+            .filter(item => item && item.topicKey && item.topicText)
+            .map(item => ({
+              topicKey: String(item.topicKey),
+              unitNumber: Number(item.unitNumber) || 0,
+              sectionSlug: String(item.sectionSlug || ''),
+              topicText: String(item.topicText).trim(),
+              sortOrder: Number(item.sortOrder) || 0
+            }))
+        : [];
+      SYLLABUS_TOPICS_CUSTOM_MAP.set(subjectKey, {
+        topicOverrides: overridesMap,
+        customTopics: customList
+      });
+    }
+
+    function getMergedUnitTopics(subjectKey, unitNumber, canonicalTopics) {
+      const unitNum = Number(unitNumber) || 0;
+      const custom = getSubjectTopicsCustomization(subjectKey);
+      const list = [];
+      (canonicalTopics || []).forEach((t, idx) => {
+        const originalText = String(t || '').replace(/\r?\n/g, ' ').trim();
+        const topicKey = makeSyllabusTopicKey(unitNum, idx);
+        const overrideText = custom.topicOverrides.get(topicKey);
+        const text = (typeof overrideText === 'string' && overrideText.trim()) ? overrideText.trim() : originalText;
+        list.push({
+          topicKey,
+          unitNumber: unitNum,
+          sectionSlug: '',
+          originalText,
+          text,
+          isCustom: false,
+          isEdited: Boolean(overrideText && overrideText.trim() && overrideText.trim() !== originalText)
+        });
+      });
+      custom.customTopics
+        .filter(ct => Number(ct.unitNumber) === unitNum && !ct.sectionSlug)
+        .forEach(ct => {
+          list.push({
+            topicKey: ct.topicKey,
+            unitNumber: unitNum,
+            sectionSlug: '',
+            originalText: ct.topicText,
+            text: ct.topicText,
+            isCustom: true,
+            isEdited: false
+          });
+        });
+      return list;
+    }
+
+    function getMergedLabTopics(subjectKey, sectionSlug, canonicalItems) {
+      const cleanSlug = String(sectionSlug || 'lab').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'lab';
+      const custom = getSubjectTopicsCustomization(subjectKey);
+      const list = [];
+      (canonicalItems || []).forEach((item, idx) => {
+        const originalText = String(item || '').replace(/\r?\n/g, ' ').trim();
+        const topicKey = makeLabTopicKey(cleanSlug, idx);
+        const overrideText = custom.topicOverrides.get(topicKey);
+        const text = (typeof overrideText === 'string' && overrideText.trim()) ? overrideText.trim() : originalText;
+        list.push({
+          topicKey,
+          unitNumber: 0,
+          sectionSlug: cleanSlug,
+          originalText,
+          text,
+          isCustom: false,
+          isEdited: Boolean(overrideText && overrideText.trim() && overrideText.trim() !== originalText)
+        });
+      });
+      custom.customTopics
+        .filter(ct => Number(ct.unitNumber) === 0 && String(ct.sectionSlug || '') === cleanSlug)
+        .forEach(ct => {
+          list.push({
+            topicKey: ct.topicKey,
+            unitNumber: 0,
+            sectionSlug: cleanSlug,
+            originalText: ct.topicText,
+            text: ct.topicText,
+            isCustom: true,
+            isEdited: false
+          });
+        });
+      return list;
+    }
+
     function getSyllabusProgressRoleLabel() {
       const ctx = window.ACADEMIC_CONTEXT;
       return (ctx && ctx.role === 'teacher') ? 'Teaching Progress' : 'Revision Progress';
@@ -4816,87 +5170,524 @@
       return fetch(url, options);
     }
 
+    function bumpSyllabusProgressRevision(subjectKey) {
+      if (!subjectKey) return 0;
+      const next = (SYLLABUS_PROGRESS_REVISION_MAP.get(subjectKey) || 0) + 1;
+      SYLLABUS_PROGRESS_REVISION_MAP.set(subjectKey, next);
+      return next;
+    }
+
+    function syncSyllabusProgressDom(subjectKey) {
+      const bodyEl = document.getElementById('syllabusPopupBody');
+      if (!bodyEl || typeof bodyEl.querySelectorAll !== 'function') {
+        renderLibrarySyllabusModal({ preserveScroll: true });
+        return;
+      }
+      if (!ACTIVE_SYLLABUS_MODAL_STATE || ACTIVE_SYLLABUS_MODAL_STATE.subjectKey !== subjectKey) {
+        return;
+      }
+
+      const completedSet = getCompletedTopicSet(subjectKey);
+      let modalDone = 0;
+      let modalTotal = 0;
+
+      const cards = Array.from(bodyEl.querySelectorAll('.syl-popup-section-card'));
+      cards.forEach(card => {
+        if (typeof card.querySelectorAll !== 'function') return;
+        const inputs = Array.from(card.querySelectorAll('.syl-topic-checkbox-input'));
+        if (!inputs.length) return;
+
+        let unitDone = 0;
+        inputs.forEach(inp => {
+          const tk = inp.dataset.topicKey || '';
+          const isDone = Boolean(tk && completedSet.has(tk));
+          if (inp.checked !== isDone) inp.checked = isDone;
+          const labelEl = typeof inp.closest === 'function' ? inp.closest('.syl-popup-topic-item') : null;
+          if (labelEl && labelEl.classList) labelEl.classList.toggle('completed', isDone);
+          const lineEl = typeof inp.closest === 'function' ? inp.closest('.syl-popup-topic-line') : null;
+          if (lineEl && lineEl.classList) lineEl.classList.toggle('completed', isDone);
+          if (isDone) unitDone += 1;
+        });
+
+        modalDone += unitDone;
+        modalTotal += inputs.length;
+
+        const allDone = inputs.length > 0 && unitDone === inputs.length;
+        const pill = typeof card.querySelector === 'function' ? card.querySelector('.syl-unit-progress-pill') : null;
+        if (pill) {
+          pill.textContent = `${unitDone}/${inputs.length}`;
+          if (pill.classList) pill.classList.toggle('all-done', allDone);
+        }
+        const markBtn = typeof card.querySelector === 'function' ? card.querySelector('.syl-unit-mark-btn') : null;
+        if (markBtn) {
+          markBtn.dataset.markAll = allDone ? '0' : '1';
+          markBtn.textContent = allDone ? 'Clear' : 'Mark all';
+        }
+      });
+
+      const countEl = typeof bodyEl.querySelector === 'function' ? bodyEl.querySelector('.syl-progress-summary-count') : null;
+      const barFill = typeof bodyEl.querySelector === 'function' ? bodyEl.querySelector('.syl-progress-bar-fill') : null;
+      const pct = modalTotal > 0 ? Math.round((modalDone / modalTotal) * 100) : 0;
+      if (countEl) {
+        countEl.textContent = `${modalDone} / ${modalTotal} topics finished (${pct}%)`;
+      }
+      if (barFill && barFill.style) {
+        barFill.style.width = `${pct}%`;
+      }
+    }
+
     async function ensureSyllabusProgressLoaded(force = false) {
       if (typeof fetch !== 'function' || !window.IS_AUTHENTICATED) return;
-      if (SYLLABUS_PROGRESS_LOADED && !force) return;
+      if (SYLLABUS_PROGRESS_LOADED && SYLLABUS_TOPICS_LOADED && !force) return;
       try {
-        const res = await authedSyllabusFetch('/api/library/syllabus-progress');
-        if (!res || !res.ok) return;
-        const data = await res.json();
-        if (data && data.progressBySubject && typeof data.progressBySubject === 'object') {
-          SYLLABUS_PROGRESS_MAP = new Map();
-          Object.entries(data.progressBySubject).forEach(([subjKey, list]) => {
-            setCompletedTopicSet(subjKey, list);
-          });
-          SYLLABUS_PROGRESS_LOADED = true;
+        const [progRes, topicsRes] = await Promise.all([
+          authedSyllabusFetch('/api/library/syllabus-progress'),
+          authedSyllabusFetch('/api/library/syllabus-topics').catch(() => null)
+        ]);
+        if (progRes && progRes.ok) {
+          const data = await progRes.json();
+          if (data && data.progressBySubject && typeof data.progressBySubject === 'object') {
+            Object.entries(data.progressBySubject).forEach(([subjKey, list]) => {
+              const dirty = SYLLABUS_PROGRESS_DIRTY_MAP.get(subjKey);
+              if ((!dirty || dirty.size === 0) && !SYLLABUS_PROGRESS_FLUSHING_MAP.has(subjKey)) {
+                setCompletedTopicSet(subjKey, list);
+              }
+            });
+            SYLLABUS_PROGRESS_LOADED = true;
+          }
+        }
+        if (topicsRes && topicsRes.ok) {
+          const topicsData = await topicsRes.json();
+          if (topicsData && topicsData.topicsBySubject && typeof topicsData.topicsBySubject === 'object') {
+            SYLLABUS_TOPICS_CUSTOM_MAP = new Map();
+            Object.entries(topicsData.topicsBySubject).forEach(([subjKey, payload]) => {
+              setSubjectTopicsCustomization(subjKey, payload);
+            });
+            SYLLABUS_TOPICS_LOADED = true;
+          }
         }
       } catch (_) {}
     }
 
     async function ensureSyllabusProgressForSubject(subjectKey) {
       if (!subjectKey || typeof fetch !== 'function' || !window.IS_AUTHENTICATED) return;
+      const revBefore = SYLLABUS_PROGRESS_REVISION_MAP.get(subjectKey) || 0;
       try {
-        const res = await authedSyllabusFetch(`/api/library/syllabus-progress?subjectKey=${encodeURIComponent(subjectKey)}`);
-        if (!res || !res.ok) return;
-        const data = await res.json();
-        if (data && Array.isArray(data.completedTopics)) {
-          const prev = Array.from(getCompletedTopicSet(subjectKey)).sort();
-          const next = [...data.completedTopics].sort();
-          setCompletedTopicSet(subjectKey, data.completedTopics);
-          if (
-            ACTIVE_SYLLABUS_MODAL_STATE &&
-            ACTIVE_SYLLABUS_MODAL_STATE.subjectKey === subjectKey &&
-            JSON.stringify(prev) !== JSON.stringify(next)
-          ) {
+        const [progRes, topicsRes] = await Promise.all([
+          authedSyllabusFetch(`/api/library/syllabus-progress?subjectKey=${encodeURIComponent(subjectKey)}`),
+          authedSyllabusFetch(`/api/library/syllabus-topics?subjectKey=${encodeURIComponent(subjectKey)}`).catch(() => null)
+        ]);
+        let needsFullRender = false;
+        let needsProgressSync = false;
+
+        if (progRes && progRes.ok) {
+          const data = await progRes.json();
+          const revNow = SYLLABUS_PROGRESS_REVISION_MAP.get(subjectKey) || 0;
+          const dirty = SYLLABUS_PROGRESS_DIRTY_MAP.get(subjectKey);
+          const hasPending = Boolean((dirty && dirty.size > 0) || SYLLABUS_PROGRESS_FLUSHING_MAP.has(subjectKey));
+          if (data && Array.isArray(data.completedTopics) && revNow === revBefore && !hasPending) {
+            const prev = Array.from(getCompletedTopicSet(subjectKey)).sort();
+            const next = [...data.completedTopics].sort();
+            setCompletedTopicSet(subjectKey, data.completedTopics);
+            if (JSON.stringify(prev) !== JSON.stringify(next)) {
+              needsProgressSync = true;
+            }
+          }
+        }
+
+        if (topicsRes && topicsRes.ok) {
+          const tData = await topicsRes.json();
+          if (tData && (tData.topicOverrides || tData.customTopics)) {
+            const prevCustom = getSubjectTopicsCustomization(subjectKey);
+            const prevStr = JSON.stringify({
+              o: Array.from(prevCustom.topicOverrides.entries()).sort(),
+              c: prevCustom.customTopics
+            });
+            setSubjectTopicsCustomization(subjectKey, tData);
+            const nextCustom = getSubjectTopicsCustomization(subjectKey);
+            const nextStr = JSON.stringify({
+              o: Array.from(nextCustom.topicOverrides.entries()).sort(),
+              c: nextCustom.customTopics
+            });
+            if (prevStr !== nextStr) {
+              needsFullRender = true;
+            }
+          }
+        }
+
+        if (ACTIVE_SYLLABUS_MODAL_STATE && ACTIVE_SYLLABUS_MODAL_STATE.subjectKey === subjectKey) {
+          if (needsFullRender) {
             renderLibrarySyllabusModal({ preserveScroll: true });
+          } else if (needsProgressSync) {
+            syncSyllabusProgressDom(subjectKey);
           }
         }
       } catch (_) {}
     }
 
-    async function persistSyllabusProgressUpdates(subjectKey, updates) {
+    function flushSyllabusProgressQueue(subjectKey) {
+      if (!subjectKey) return Promise.resolve();
+      if (SYLLABUS_PROGRESS_FLUSHING_MAP.has(subjectKey)) {
+        return SYLLABUS_PROGRESS_FLUSHING_MAP.get(subjectKey);
+      }
+
+      const promise = (async () => {
+        try {
+          let dirtyMap = SYLLABUS_PROGRESS_DIRTY_MAP.get(subjectKey);
+          while (dirtyMap && dirtyMap.size > 0) {
+            const batch = Array.from(dirtyMap.values());
+            dirtyMap.clear();
+            const sentRevision = SYLLABUS_PROGRESS_REVISION_MAP.get(subjectKey) || 0;
+
+            const res = await authedSyllabusFetch('/api/library/syllabus-progress', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ subjectKey, updates: batch })
+            });
+            if (!res || !res.ok) {
+              throw new Error('Could not save topic progress');
+            }
+            const data = await res.json();
+            const latestRevision = SYLLABUS_PROGRESS_REVISION_MAP.get(subjectKey) || 0;
+            dirtyMap = SYLLABUS_PROGRESS_DIRTY_MAP.get(subjectKey);
+
+            // Apply canonical server list ONLY when idle (no newer optimistic clicks queued)
+            if (
+              latestRevision === sentRevision &&
+              (!dirtyMap || dirtyMap.size === 0) &&
+              data &&
+              Array.isArray(data.completedTopics)
+            ) {
+              const currentSet = getCompletedTopicSet(subjectKey);
+              const serverSet = new Set(data.completedTopics);
+              const differs = currentSet.size !== serverSet.size || data.completedTopics.some(k => !currentSet.has(k));
+              if (differs) {
+                setCompletedTopicSet(subjectKey, data.completedTopics);
+                if (ACTIVE_SYLLABUS_MODAL_STATE && ACTIVE_SYLLABUS_MODAL_STATE.subjectKey === subjectKey) {
+                  syncSyllabusProgressDom(subjectKey);
+                }
+              }
+            }
+          }
+        } catch (err) {
+          const dirtyMap = SYLLABUS_PROGRESS_DIRTY_MAP.get(subjectKey);
+          if (dirtyMap) dirtyMap.clear();
+          await ensureSyllabusProgressForSubject(subjectKey);
+          if (typeof showToast === 'function') {
+            showToast((err && err.message) || 'Could not save topic progress', 'error');
+          }
+        } finally {
+          SYLLABUS_PROGRESS_FLUSHING_MAP.delete(subjectKey);
+          const remaining = SYLLABUS_PROGRESS_DIRTY_MAP.get(subjectKey);
+          if (remaining && remaining.size > 0) {
+            flushSyllabusProgressQueue(subjectKey);
+          }
+        }
+      })();
+
+      SYLLABUS_PROGRESS_FLUSHING_MAP.set(subjectKey, promise);
+      return promise;
+    }
+
+    function persistSyllabusProgressUpdates(subjectKey, updates) {
       if (!subjectKey || !Array.isArray(updates) || !updates.length) return;
       if (typeof fetch !== 'function') return;
 
-      const prevSet = new Set(getCompletedTopicSet(subjectKey));
-      const nextSet = new Set(prevSet);
-      updates.forEach(u => {
-        if (u.completed) nextSet.add(u.topicKey);
-        else nextSet.delete(u.topicKey);
-      });
-      SYLLABUS_PROGRESS_MAP.set(subjectKey, nextSet);
-      renderLibrarySyllabusModal({ preserveScroll: true });
-
       if (!window.IS_AUTHENTICATED) {
-        SYLLABUS_PROGRESS_MAP.set(subjectKey, prevSet);
-        renderLibrarySyllabusModal({ preserveScroll: true });
+        syncSyllabusProgressDom(subjectKey);
         if (typeof showAuthModal === 'function') showAuthModal(true);
         return;
       }
 
+      const nextSet = new Set(getCompletedTopicSet(subjectKey));
+      if (!SYLLABUS_PROGRESS_DIRTY_MAP.has(subjectKey)) {
+        SYLLABUS_PROGRESS_DIRTY_MAP.set(subjectKey, new Map());
+      }
+      const dirtyMap = SYLLABUS_PROGRESS_DIRTY_MAP.get(subjectKey);
+
+      updates.forEach(u => {
+        if (!u || !u.topicKey) return;
+        if (u.completed) nextSet.add(u.topicKey);
+        else nextSet.delete(u.topicKey);
+        dirtyMap.set(u.topicKey, {
+          topicKey: u.topicKey,
+          unitNumber: Number(u.unitNumber || 0),
+          topicText: String(u.topicText || ''),
+          completed: Boolean(u.completed)
+        });
+      });
+
+      SYLLABUS_PROGRESS_MAP.set(subjectKey, nextSet);
+      bumpSyllabusProgressRevision(subjectKey);
+      syncSyllabusProgressDom(subjectKey);
+
+      return flushSyllabusProgressQueue(subjectKey);
+    }
+
+    function focusSyllabusInlineInput(selector) {
+      if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+      const runFocus = () => {
+        const input = document.querySelector(selector);
+        if (input && typeof input.focus === 'function') {
+          input.focus();
+          if (typeof input.setSelectionRange === 'function') {
+            const len = (input.value || '').length;
+            input.setSelectionRange(len, len);
+          }
+        }
+      };
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(runFocus);
+      } else {
+        setTimeout(runFocus, 0);
+      }
+    }
+
+    function startEditSyllabusTopic(topicKey, event) {
+      if (event) {
+        if (typeof event.preventDefault === 'function') event.preventDefault();
+        if (typeof event.stopPropagation === 'function') event.stopPropagation();
+      }
+      if (!ACTIVE_SYLLABUS_MODAL_STATE || !topicKey) return;
+      if (!window.IS_AUTHENTICATED) {
+        if (typeof showAuthModal === 'function') showAuthModal(true);
+        return;
+      }
+      ACTIVE_SYLLABUS_MODAL_STATE.editingTopicKey = topicKey;
+      ACTIVE_SYLLABUS_MODAL_STATE.addingTargetKey = null;
+      renderLibrarySyllabusModal({ preserveScroll: true });
+      focusSyllabusInlineInput('.syl-topic-edit-input');
+    }
+
+    function cancelEditSyllabusTopic(event) {
+      if (event) {
+        if (typeof event.preventDefault === 'function') event.preventDefault();
+        if (typeof event.stopPropagation === 'function') event.stopPropagation();
+      }
+      if (!ACTIVE_SYLLABUS_MODAL_STATE) return;
+      ACTIVE_SYLLABUS_MODAL_STATE.editingTopicKey = null;
+      renderLibrarySyllabusModal({ preserveScroll: true });
+    }
+
+    function startAddSyllabusTopic(targetKey, event) {
+      if (event) {
+        if (typeof event.preventDefault === 'function') event.preventDefault();
+        if (typeof event.stopPropagation === 'function') event.stopPropagation();
+      }
+      if (!ACTIVE_SYLLABUS_MODAL_STATE || !targetKey) return;
+      if (!window.IS_AUTHENTICATED) {
+        if (typeof showAuthModal === 'function') showAuthModal(true);
+        return;
+      }
+      ACTIVE_SYLLABUS_MODAL_STATE.addingTargetKey = targetKey;
+      ACTIVE_SYLLABUS_MODAL_STATE.editingTopicKey = null;
+      renderLibrarySyllabusModal({ preserveScroll: true });
+      focusSyllabusInlineInput('.syl-topic-add-input');
+    }
+
+    function cancelAddSyllabusTopic(event) {
+      if (event) {
+        if (typeof event.preventDefault === 'function') event.preventDefault();
+        if (typeof event.stopPropagation === 'function') event.stopPropagation();
+      }
+      if (!ACTIVE_SYLLABUS_MODAL_STATE) return;
+      ACTIVE_SYLLABUS_MODAL_STATE.addingTargetKey = null;
+      renderLibrarySyllabusModal({ preserveScroll: true });
+    }
+
+    async function submitEditSyllabusTopic(btnOrInputEl, event) {
+      if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+      if (!ACTIVE_SYLLABUS_MODAL_STATE || !btnOrInputEl) return;
+      if (!window.IS_AUTHENTICATED) {
+        if (typeof showAuthModal === 'function') showAuthModal(true);
+        return;
+      }
+      const editor = typeof btnOrInputEl.closest === 'function' ? btnOrInputEl.closest('.syl-topic-inline-editor') : null;
+      const input = editor && typeof editor.querySelector === 'function'
+        ? editor.querySelector('.syl-topic-edit-input')
+        : btnOrInputEl;
+      const dataset = (editor && editor.dataset) || (btnOrInputEl.dataset) || {};
+      const subjectKey = dataset.subjectKey || ACTIVE_SYLLABUS_MODAL_STATE.subjectKey || '';
+      const topicKey = dataset.topicKey || '';
+      const unitNumber = Number(dataset.unitNumber || 0);
+      const sectionSlug = dataset.sectionSlug || '';
+      const isCustom = dataset.isCustom === '1' || topicKey.startsWith('custom:');
+      const newText = String((input && input.value) || '').replace(/\r?\n/g, ' ').trim();
+      if (!subjectKey || !topicKey || !newText) {
+        if (typeof showToast === 'function') showToast('Topic name cannot be empty', 'error');
+        return;
+      }
+
+      const custom = getSubjectTopicsCustomization(subjectKey);
+      const prevOverrides = new Map(custom.topicOverrides);
+      const prevCustom = custom.customTopics.map(c => ({ ...c }));
+
+      if (isCustom) {
+        const idx = custom.customTopics.findIndex(c => c.topicKey === topicKey);
+        if (idx !== -1) {
+          custom.customTopics[idx] = { ...custom.customTopics[idx], topicText: newText };
+        } else {
+          custom.customTopics.push({ topicKey, unitNumber, sectionSlug, topicText: newText, sortOrder: custom.customTopics.length + 1 });
+        }
+      } else {
+        custom.topicOverrides.set(topicKey, newText);
+      }
+
+      ACTIVE_SYLLABUS_MODAL_STATE.editingTopicKey = null;
+      renderLibrarySyllabusModal({ preserveScroll: true });
+
+      if (typeof fetch !== 'function') return;
       try {
-        const res = await authedSyllabusFetch('/api/library/syllabus-progress', {
+        const res = await authedSyllabusFetch('/api/library/syllabus-topics', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ subjectKey, updates })
+          body: JSON.stringify({
+            subjectKey,
+            topicKey,
+            unitNumber,
+            sectionSlug,
+            topicText: newText,
+            isCustom
+          })
         });
-        if (!res.ok) {
-          throw new Error('Could not save topic progress');
-        }
+        if (!res || !res.ok) throw new Error('Could not save topic change');
         const data = await res.json();
-        if (data && Array.isArray(data.completedTopics)) {
-          const prevStr = JSON.stringify(Array.from(nextSet).sort());
-          const serverStr = JSON.stringify([...data.completedTopics].sort());
-          setCompletedTopicSet(subjectKey, data.completedTopics);
-          if (prevStr !== serverStr && ACTIVE_SYLLABUS_MODAL_STATE && ACTIVE_SYLLABUS_MODAL_STATE.subjectKey === subjectKey) {
-            renderLibrarySyllabusModal({ preserveScroll: true });
+        setSubjectTopicsCustomization(subjectKey, data);
+      } catch (err) {
+        SYLLABUS_TOPICS_CUSTOM_MAP.set(subjectKey, { topicOverrides: prevOverrides, customTopics: prevCustom });
+        if (ACTIVE_SYLLABUS_MODAL_STATE && ACTIVE_SYLLABUS_MODAL_STATE.subjectKey === subjectKey) {
+          renderLibrarySyllabusModal({ preserveScroll: true });
+        }
+        if (typeof showToast === 'function') {
+          showToast((err && err.message) || 'Could not save topic change', 'error');
+        }
+      }
+    }
+
+    async function submitAddSyllabusTopic(btnOrInputEl, event) {
+      if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+      if (!ACTIVE_SYLLABUS_MODAL_STATE || !btnOrInputEl) return;
+      if (!window.IS_AUTHENTICATED) {
+        if (typeof showAuthModal === 'function') showAuthModal(true);
+        return;
+      }
+      const editor = typeof btnOrInputEl.closest === 'function' ? btnOrInputEl.closest('.syl-topic-inline-editor') : null;
+      const input = editor && typeof editor.querySelector === 'function'
+        ? editor.querySelector('.syl-topic-add-input')
+        : btnOrInputEl;
+      const dataset = (editor && editor.dataset) || (btnOrInputEl.dataset) || {};
+      const subjectKey = dataset.subjectKey || ACTIVE_SYLLABUS_MODAL_STATE.subjectKey || '';
+      const unitNumber = Number(dataset.unitNumber || 0);
+      const sectionSlug = dataset.sectionSlug || '';
+      const newText = String((input && input.value) || '').replace(/\r?\n/g, ' ').trim();
+      if (!subjectKey || !newText) {
+        if (typeof showToast === 'function') showToast('Enter a topic name first', 'error');
+        return;
+      }
+
+      const topicKey = `custom:${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+      const custom = getSubjectTopicsCustomization(subjectKey);
+      const prevCustom = custom.customTopics.map(c => ({ ...c }));
+      const nextSort = custom.customTopics.reduce((mx, c) => Math.max(mx, Number(c.sortOrder) || 0), 0) + 1;
+      custom.customTopics.push({
+        topicKey,
+        unitNumber,
+        sectionSlug,
+        topicText: newText,
+        sortOrder: nextSort
+      });
+
+      ACTIVE_SYLLABUS_MODAL_STATE.addingTargetKey = null;
+      renderLibrarySyllabusModal({ preserveScroll: true });
+
+      if (typeof fetch !== 'function') return;
+      try {
+        const res = await authedSyllabusFetch('/api/library/syllabus-topics', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            subjectKey,
+            topicKey,
+            unitNumber,
+            sectionSlug,
+            topicText: newText,
+            isCustom: true,
+            sortOrder: nextSort
+          })
+        });
+        if (!res || !res.ok) throw new Error('Could not add custom topic');
+        const data = await res.json();
+        setSubjectTopicsCustomization(subjectKey, data);
+      } catch (err) {
+        const curr = getSubjectTopicsCustomization(subjectKey);
+        SYLLABUS_TOPICS_CUSTOM_MAP.set(subjectKey, { topicOverrides: curr.topicOverrides, customTopics: prevCustom });
+        if (ACTIVE_SYLLABUS_MODAL_STATE && ACTIVE_SYLLABUS_MODAL_STATE.subjectKey === subjectKey) {
+          renderLibrarySyllabusModal({ preserveScroll: true });
+        }
+        if (typeof showToast === 'function') {
+          showToast((err && err.message) || 'Could not add custom topic', 'error');
+        }
+      }
+    }
+
+    async function deleteOrResetSyllabusTopic(btnEl, event) {
+      if (event) {
+        if (typeof event.preventDefault === 'function') event.preventDefault();
+        if (typeof event.stopPropagation === 'function') event.stopPropagation();
+      }
+      if (!ACTIVE_SYLLABUS_MODAL_STATE || !btnEl) return;
+      if (!window.IS_AUTHENTICATED) {
+        if (typeof showAuthModal === 'function') showAuthModal(true);
+        return;
+      }
+      const editor = typeof btnEl.closest === 'function' ? btnEl.closest('.syl-topic-inline-editor') : null;
+      const dataset = (editor && editor.dataset) || btnEl.dataset || {};
+      const subjectKey = dataset.subjectKey || ACTIVE_SYLLABUS_MODAL_STATE.subjectKey || '';
+      const topicKey = dataset.topicKey || '';
+      const isCustom = dataset.isCustom === '1' || topicKey.startsWith('custom:');
+      if (!subjectKey || !topicKey) return;
+
+      const custom = getSubjectTopicsCustomization(subjectKey);
+      const prevOverrides = new Map(custom.topicOverrides);
+      const prevCustom = custom.customTopics.map(c => ({ ...c }));
+      const prevProgress = new Set(getCompletedTopicSet(subjectKey));
+
+      if (isCustom) {
+        custom.customTopics = custom.customTopics.filter(c => c.topicKey !== topicKey);
+        const progSet = new Set(getCompletedTopicSet(subjectKey));
+        progSet.delete(topicKey);
+        SYLLABUS_PROGRESS_MAP.set(subjectKey, progSet);
+      } else {
+        custom.topicOverrides.delete(topicKey);
+      }
+
+      ACTIVE_SYLLABUS_MODAL_STATE.editingTopicKey = null;
+      renderLibrarySyllabusModal({ preserveScroll: true });
+
+      if (typeof fetch !== 'function') return;
+      try {
+        const res = await authedSyllabusFetch('/api/library/syllabus-topics', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subjectKey, topicKey })
+        });
+        if (!res || !res.ok) throw new Error('Could not remove topic change');
+        const data = await res.json();
+        setSubjectTopicsCustomization(subjectKey, data);
+        if (Array.isArray(data.completedTopics)) {
+          const dirty = SYLLABUS_PROGRESS_DIRTY_MAP.get(subjectKey);
+          if ((!dirty || dirty.size === 0) && !SYLLABUS_PROGRESS_FLUSHING_MAP.has(subjectKey)) {
+            setCompletedTopicSet(subjectKey, data.completedTopics);
           }
         }
       } catch (err) {
-        SYLLABUS_PROGRESS_MAP.set(subjectKey, prevSet);
-        renderLibrarySyllabusModal({ preserveScroll: true });
+        SYLLABUS_TOPICS_CUSTOM_MAP.set(subjectKey, { topicOverrides: prevOverrides, customTopics: prevCustom });
+        SYLLABUS_PROGRESS_MAP.set(subjectKey, prevProgress);
+        if (ACTIVE_SYLLABUS_MODAL_STATE && ACTIVE_SYLLABUS_MODAL_STATE.subjectKey === subjectKey) {
+          renderLibrarySyllabusModal({ preserveScroll: true });
+        }
         if (typeof showToast === 'function') {
-          showToast((err && err.message) || 'Could not save topic progress', 'error');
+          showToast((err && err.message) || 'Could not remove topic change', 'error');
         }
       }
     }
@@ -4944,6 +5735,100 @@
           <div class="syl-progress-bar-track" aria-hidden="true">
             <div class="syl-progress-bar-fill" style="width:${pct}%"></div>
           </div>
+          <div class="syl-progress-subhint">Progress ticks, topic edits &amp; added topics apply only to your account.</div>
+        </div>
+      `;
+    }
+
+    function renderSelectableTopicRowHtml({ subjectKey, topic, isDone }) {
+      const isEditing = Boolean(ACTIVE_SYLLABUS_MODAL_STATE && ACTIVE_SYLLABUS_MODAL_STATE.editingTopicKey === topic.topicKey);
+      if (isEditing) {
+        return `
+          <div class="syl-topic-inline-editor"
+               data-subject-key="${escapeHtml(subjectKey)}"
+               data-unit-number="${escapeHtml(String(topic.unitNumber || 0))}"
+               data-section-slug="${escapeHtml(topic.sectionSlug || '')}"
+               data-topic-key="${escapeHtml(topic.topicKey)}"
+               data-is-custom="${topic.isCustom ? '1' : '0'}">
+            <input type="text"
+                   class="syl-topic-inline-input syl-topic-edit-input"
+                   value="${escapeHtml(topic.text)}"
+                   aria-label="Edit topic name"
+                   onkeydown="if (event.key === 'Enter') { event.preventDefault(); submitEditSyllabusTopic(this, event); } else if (event.key === 'Escape') { cancelEditSyllabusTopic(event); }" />
+            <button type="button" class="syl-topic-inline-btn primary" onclick="submitEditSyllabusTopic(this, event)">Save</button>
+            ${(topic.isCustom || topic.isEdited) ? `
+              <button type="button" class="syl-topic-inline-btn danger" onclick="deleteOrResetSyllabusTopic(this, event)">${topic.isCustom ? 'Delete' : 'Reset'}</button>
+            ` : ''}
+            <button type="button" class="syl-topic-inline-btn" onclick="cancelEditSyllabusTopic(event)">Cancel</button>
+          </div>
+        `;
+      }
+
+      const tagHtml = topic.isCustom
+        ? '<span class="syl-topic-custom-tag">Added</span>'
+        : (topic.isEdited ? '<span class="syl-topic-custom-tag">Edited</span>' : '');
+
+      return `
+        <div class="syl-popup-topic-line ${isDone ? 'completed' : ''} ${topic.isCustom ? 'is-custom' : ''}"
+             data-topic-key="${escapeHtml(topic.topicKey)}">
+          <label class="syl-popup-topic-item ${isDone ? 'completed' : ''}">
+            <input type="checkbox"
+                   class="syl-topic-checkbox-input"
+                   data-subject-key="${escapeHtml(subjectKey)}"
+                   data-unit-number="${escapeHtml(String(topic.unitNumber || 0))}"
+                   data-topic-key="${escapeHtml(topic.topicKey)}"
+                   data-topic-text="${escapeHtml(topic.text)}"
+                   ${isDone ? 'checked' : ''}
+                   onchange="handleSyllabusTopicCheckboxChange(this)" />
+            <span class="syl-topic-check-box" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            </span>
+            <span class="syl-topic-label-text">${escapeHtml(topic.text)}${tagHtml}</span>
+          </label>
+          <div class="syl-topic-row-actions">
+            <button type="button"
+                    class="syl-topic-action-btn syl-topic-edit-btn"
+                    title="Edit topic"
+                    aria-label="Edit topic"
+                    onclick="startEditSyllabusTopic('${escapeJs(topic.topicKey)}', event)">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 20h9"></path>
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSectionAddTopicHtml({ subjectKey, unitNumber, sectionSlug, targetKey }) {
+      const isAdding = Boolean(ACTIVE_SYLLABUS_MODAL_STATE && ACTIVE_SYLLABUS_MODAL_STATE.addingTargetKey === targetKey);
+      if (isAdding) {
+        return `
+          <div class="syl-add-topic-wrap">
+            <div class="syl-topic-inline-editor"
+                 data-subject-key="${escapeHtml(subjectKey)}"
+                 data-unit-number="${escapeHtml(String(unitNumber || 0))}"
+                 data-section-slug="${escapeHtml(sectionSlug || '')}">
+              <input type="text"
+                     class="syl-topic-inline-input syl-topic-add-input"
+                     placeholder="New custom topic (visible only to you)"
+                     aria-label="New custom topic"
+                     onkeydown="if (event.key === 'Enter') { event.preventDefault(); submitAddSyllabusTopic(this, event); } else if (event.key === 'Escape') { cancelAddSyllabusTopic(event); }" />
+              <button type="button" class="syl-topic-inline-btn primary" onclick="submitAddSyllabusTopic(this, event)">Add</button>
+              <button type="button" class="syl-topic-inline-btn" onclick="cancelAddSyllabusTopic(event)">Cancel</button>
+            </div>
+          </div>
+        `;
+      }
+      return `
+        <div class="syl-add-topic-wrap">
+          <button type="button"
+                  class="syl-add-topic-trigger"
+                  data-add-target="${escapeHtml(targetKey)}"
+                  onclick="startAddSyllabusTopic('${escapeJs(targetKey)}', event)">
+            + Add topic
+          </button>
         </div>
       `;
     }
@@ -4970,37 +5855,22 @@
         `;
       }
 
+      const mergedTopics = getMergedLabTopics(subjectKey, sectionSlug, items);
+      const targetKey = `lab:${sectionSlug}`;
       let doneCount = 0;
-      const rowsHtml = items.map((item, idx) => {
-        const cleanText = String(item || '').replace(/\r?\n/g, ' ').trim();
-        const topicKey = makeLabTopicKey(sectionSlug, idx);
-        const isDone = isSyllabusTopicCompleted(subjectKey, topicKey);
+      const rowsHtml = mergedTopics.map(topic => {
+        const isDone = isSyllabusTopicCompleted(subjectKey, topic.topicKey);
         if (isDone) doneCount += 1;
-        return `
-          <label class="syl-popup-topic-item ${isDone ? 'completed' : ''}">
-            <input type="checkbox"
-                   class="syl-topic-checkbox-input"
-                   data-subject-key="${escapeHtml(subjectKey)}"
-                   data-unit-number="0"
-                   data-topic-key="${escapeHtml(topicKey)}"
-                   data-topic-text="${escapeHtml(cleanText)}"
-                   ${isDone ? 'checked' : ''}
-                   onchange="handleSyllabusTopicCheckboxChange(this)" />
-            <span class="syl-topic-check-box" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
-            </span>
-            <span class="syl-topic-label-text">${escapeHtml(cleanText)}</span>
-          </label>
-        `;
+        return renderSelectableTopicRowHtml({ subjectKey, topic, isDone });
       }).join('');
 
-      const allDone = doneCount === items.length;
+      const allDone = mergedTopics.length > 0 && doneCount === mergedTopics.length;
       return `
         <div class="syl-popup-section-card">
           <div class="syl-popup-section-head">
             <div class="syl-popup-section-label">${escapeHtml(label)}</div>
             <div class="syl-unit-head-right">
-              <span class="syl-unit-progress-pill ${allDone ? 'all-done' : ''}">${doneCount}/${items.length}</span>
+              <span class="syl-unit-progress-pill ${allDone ? 'all-done' : ''}">${doneCount}/${mergedTopics.length}</span>
               <button type="button"
                       class="syl-unit-mark-btn"
                       data-subject-key="${escapeHtml(subjectKey)}"
@@ -5012,6 +5882,7 @@
           </div>
           <div class="syl-popup-topics" style="border-top:none; padding-top:0;">
             ${rowsHtml}
+            ${renderSectionAddTopicHtml({ subjectKey, unitNumber: 0, sectionSlug, targetKey })}
           </div>
         </div>
       `;
@@ -5021,32 +5892,17 @@
       const topics = Array.isArray(unit.topics) ? unit.topics : [];
       const unitNum = Number(unit.unitNumber) || 0;
       const effectiveSubjectKey = subjectKey || (ACTIVE_SYLLABUS_MODAL_STATE && ACTIVE_SYLLABUS_MODAL_STATE.subjectKey) || 'SUBJECT';
+      const mergedTopics = getMergedUnitTopics(effectiveSubjectKey, unitNum, topics);
+      const targetKey = `unit:${unitNum}`;
 
       let doneCount = 0;
-      const topicsHtml = topics.map((t, idx) => {
-        const topicText = String(t || '').replace(/\r?\n/g, ' ').trim();
-        const topicKey = makeSyllabusTopicKey(unitNum, idx);
-        const isDone = isSyllabusTopicCompleted(effectiveSubjectKey, topicKey);
+      const topicsHtml = mergedTopics.map(topic => {
+        const isDone = isSyllabusTopicCompleted(effectiveSubjectKey, topic.topicKey);
         if (isDone) doneCount += 1;
-        return `
-          <label class="syl-popup-topic-item ${isDone ? 'completed' : ''}">
-            <input type="checkbox"
-                   class="syl-topic-checkbox-input"
-                   data-subject-key="${escapeHtml(effectiveSubjectKey)}"
-                   data-unit-number="${escapeHtml(String(unitNum))}"
-                   data-topic-key="${escapeHtml(topicKey)}"
-                   data-topic-text="${escapeHtml(topicText)}"
-                   ${isDone ? 'checked' : ''}
-                   onchange="handleSyllabusTopicCheckboxChange(this)" />
-            <span class="syl-topic-check-box" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
-            </span>
-            <span class="syl-topic-label-text">${escapeHtml(topicText)}</span>
-          </label>
-        `;
+        return renderSelectableTopicRowHtml({ subjectKey: effectiveSubjectKey, topic, isDone });
       }).join('');
 
-      const allDone = topics.length > 0 && doneCount === topics.length;
+      const allDone = mergedTopics.length > 0 && doneCount === mergedTopics.length;
       return `
         <div class="syl-popup-section-card">
           <div class="syl-popup-unit-head">
@@ -5054,8 +5910,8 @@
             <span class="syl-popup-unit-title">${escapeHtml(unit.title || '')}</span>
             <div class="syl-unit-head-right">
               ${unit.hours ? `<span class="syl-popup-unit-hours">${escapeHtml(String(unit.hours))}</span>` : ''}
-              ${topics.length ? `
-                <span class="syl-unit-progress-pill ${allDone ? 'all-done' : ''}">${doneCount}/${topics.length}</span>
+              ${mergedTopics.length ? `
+                <span class="syl-unit-progress-pill ${allDone ? 'all-done' : ''}">${doneCount}/${mergedTopics.length}</span>
                 <button type="button"
                         class="syl-unit-mark-btn"
                         data-subject-key="${escapeHtml(effectiveSubjectKey)}"
@@ -5067,11 +5923,10 @@
               ` : ''}
             </div>
           </div>
-          ${topics.length ? `
-            <div class="syl-popup-topics">
-              ${topicsHtml}
-            </div>
-          ` : `<p class="syl-popup-paragraph">No itemized topics listed for this unit.</p>`}
+          <div class="syl-popup-topics">
+            ${mergedTopics.length ? topicsHtml : `<p class="syl-popup-paragraph">No itemized topics listed for this unit.</p>`}
+            ${renderSectionAddTopicHtml({ subjectKey: effectiveSubjectKey, unitNumber: unitNum, sectionSlug: '', targetKey })}
+          </div>
         </div>
       `;
     }
@@ -5082,9 +5937,10 @@
       (units || []).forEach(u => {
         const topics = Array.isArray(u.topics) ? u.topics : [];
         const unitNum = Number(u.unitNumber) || 0;
-        topics.forEach((_, idx) => {
+        const merged = getMergedUnitTopics(subjectKey, unitNum, topics);
+        merged.forEach(t => {
           total += 1;
-          if (isSyllabusTopicCompleted(subjectKey, makeSyllabusTopicKey(unitNum, idx))) {
+          if (isSyllabusTopicCompleted(subjectKey, t.topicKey)) {
             done += 1;
           }
         });
@@ -5101,9 +5957,10 @@
       ];
       sections.forEach(sec => {
         if (Array.isArray(sec.items)) {
-          sec.items.forEach((_, idx) => {
+          const merged = getMergedLabTopics(subjectKey, sec.slug, sec.items);
+          merged.forEach(t => {
             total += 1;
-            if (isSyllabusTopicCompleted(subjectKey, makeLabTopicKey(sec.slug, idx))) {
+            if (isSyllabusTopicCompleted(subjectKey, t.topicKey)) {
               done += 1;
             }
           });
@@ -5288,7 +6145,9 @@
         subjectKey,
         filterUnitNum: (filterUnitNum !== undefined && filterUnitNum !== null && String(filterUnitNum).trim() !== '') ? Number(filterUnitNum) : null,
         chapterTitle: chapterTitle || '',
-        viewMode: viewMode || 'standard'
+        viewMode: viewMode || 'standard',
+        editingTopicKey: null,
+        addingTargetKey: null
       };
       renderLibrarySyllabusModal();
       ensureSyllabusProgressForSubject(subjectKey);

@@ -4,6 +4,7 @@
  */
 (function(window) {
   let _syllabusCache = null;
+  let _appSyllabusCache = null;
 
   async function loadSyllabusData(onUpdate) {
     if (window.SWR && typeof window.SWR.get === 'function') {
@@ -41,6 +42,142 @@
       console.error('Error loading syllabus data:', err);
       return { semesters: [], electives: [], clusters: [] };
     }
+  }
+
+  async function loadAppSyllabusData(onUpdate) {
+    if (window.SWR && typeof window.SWR.get === 'function') {
+      try {
+        const res = await window.SWR.get('/syllabus-app-data.json', {
+          ttl: 24 * 60 * 60 * 1000,
+          userScoped: false,
+          fetcher: async () => {
+            const r = await fetch('/syllabus-app-data.json');
+            if (!r.ok) throw new Error('Failed to load syllabus-app-data.json');
+            return r.json();
+          },
+          onData: (data, meta) => {
+            if (data) _appSyllabusCache = data;
+            if (meta && meta.source === 'network' && meta.changed && typeof onUpdate === 'function') {
+              onUpdate(data);
+            }
+          }
+        });
+        if (res && res.data) {
+          _appSyllabusCache = res.data;
+          return _appSyllabusCache;
+        }
+      } catch (err) {
+        if (_appSyllabusCache) return _appSyllabusCache;
+      }
+    }
+    if (_appSyllabusCache) return _appSyllabusCache;
+    try {
+      const res = await fetch('/syllabus-app-data.json');
+      if (!res.ok) throw new Error('Failed to load syllabus-app-data.json');
+      _appSyllabusCache = await res.json();
+      return _appSyllabusCache;
+    } catch (err) {
+      console.error('Error loading app syllabus data:', err);
+      return { semesters: [], electives: [], clusters: [] };
+    }
+  }
+
+  function normalizeLookupText(val) {
+    return String(val || '')
+      .toLowerCase()
+      .replace(/,/g, ', ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function getAllAppCourses(appData) {
+    if (!appData) return [];
+    const core = (appData.semesters || [])
+      .flatMap(s => (s.courses || []).map(c => ({
+        ...c,
+        semesterRoman: s.semesterRoman || c.semester,
+        year: c.year || s.year
+      })))
+      .filter(c => !c.isElectiveSlot);
+    const electives = (appData.electives || []).map(c => ({
+      ...c,
+      isElective: true
+    }));
+    return [...core, ...electives];
+  }
+
+  function isGenericCourseCode(code) {
+    const c = String(code || '').trim().toLowerCase();
+    return !c || c === 'ele' || c === 'ele-i' || c === 'ele-ii' || c === 'course' || c === 'custom';
+  }
+
+  function findAppCourse(appData, queryOrCourse) {
+    if (!appData || !queryOrCourse) return null;
+    const all = getAllAppCourses(appData);
+    if (!all.length) return null;
+
+    const rawCode = typeof queryOrCourse === 'object' ? (queryOrCourse.code || '') : '';
+    const rawTitle = typeof queryOrCourse === 'object' ? (queryOrCourse.title || '') : String(queryOrCourse);
+    const rawOriginalTitle = typeof queryOrCourse === 'object' ? (queryOrCourse.originalTitle || '') : '';
+
+    const normCode = normalizeLookupText(rawCode);
+    const titleCandidates = [rawTitle, rawOriginalTitle]
+      .map(normalizeLookupText)
+      .filter(Boolean);
+
+    // 1. Exact normalized title match (disambiguates electives sharing code "ELE")
+    for (const qTitle of titleCandidates) {
+      const exactTitle = all.find(c => {
+        const cTitle = normalizeLookupText(c.title);
+        const cCombo = normalizeLookupText(`${c.code}-${c.title}`);
+        const cSpaceCombo = normalizeLookupText(`${c.code} ${c.title}`);
+        return cTitle === qTitle || cCombo === qTitle || cSpaceCombo === qTitle;
+      });
+      if (exactTitle) return exactTitle;
+    }
+
+    // 2. Exact non-generic course code match (handles teacher-renamed subjects)
+    if (!isGenericCourseCode(normCode)) {
+      const byCode = all.find(c => normalizeLookupText(c.code) === normCode);
+      if (byCode) return byCode;
+    }
+
+    // 3. String query as exact code (when passed a bare code string)
+    if (typeof queryOrCourse === 'string' && !isGenericCourseCode(normalizeLookupText(queryOrCourse))) {
+      const qNorm = normalizeLookupText(queryOrCourse);
+      const byCodeStr = all.find(c => normalizeLookupText(c.code) === qNorm);
+      if (byCodeStr) return byCodeStr;
+    }
+
+    // 4. Partial normalized title match (avoid generic query strings)
+    for (const qTitle of titleCandidates) {
+      if (qTitle.length < 3) continue;
+      const partial = all.find(c => {
+        const cTitle = normalizeLookupText(c.title);
+        const cCode = normalizeLookupText(c.code);
+        return cTitle.includes(qTitle) || qTitle.includes(cTitle) || (!isGenericCourseCode(cCode) && cCode === qTitle);
+      });
+      if (partial) return partial;
+    }
+
+    return null;
+  }
+
+  function getCourseUnitsPreferApp(appData, course) {
+    if (!course) return [];
+    const appCourse = findAppCourse(appData, course);
+    if (appCourse && Array.isArray(appCourse.units) && appCourse.units.length > 0) {
+      return appCourse.units.map(u => ({
+        num: String(u.unitNumber),
+        unitNumber: Number(u.unitNumber),
+        title: u.title,
+        hrs: u.hours || '',
+        topics: Array.isArray(u.topics) ? u.topics : [],
+        displayName: `Unit ${u.unitNumber}: ${u.title}${u.hours ? ` (${u.hours})` : ''}`,
+        fromAppSyllabus: true
+      }));
+    }
+    return course.contents ? parseCourseUnits(course.contents) : [];
   }
 
   function parseCourseUnits(rawContents) {
@@ -196,10 +333,17 @@
 
   window.SyllabusHelper = {
     loadSyllabusData,
+    loadAppSyllabusData,
     parseCourseUnits,
     getFormattedSemesters,
     findCourse,
+    findAppCourse,
     getAllCourses,
+    getAllAppCourses,
+    getCourseUnitsPreferApp,
     normalizeSemester
   };
-})(window);
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = window.SyllabusHelper;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

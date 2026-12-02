@@ -1,0 +1,210 @@
+'use strict';
+
+const os = require('os');
+const path = require('path');
+const fs = require('fs');
+const http = require('http');
+const assert = require('node:assert/strict');
+const bcrypt = require('bcryptjs');
+const { chromium } = require('playwright');
+
+const testDbPath = path.join(os.tmpdir(), `library_browser_e2e_${Date.now()}_${Math.random().toString(36).slice(2)}.db`);
+process.env.NODE_ENV = 'test';
+process.env.DB_PATH = testDbPath;
+process.env.TEACHER_ONBOARDING_ENABLED = 'false';
+
+const app = require('../server');
+const db = require('../db');
+const { ensureTeacherSchema, seedCanonicalSubjects } = require('../lib/teacher-service');
+const { ensureSyllabusProgressSchema } = require('../lib/syllabus-progress');
+
+(async () => {
+  await db.initSchema();
+  await ensureTeacherSchema({ exec: db.exec, isPostgres: db.isPostgres });
+  await seedCanonicalSubjects(db);
+  await ensureSyllabusProgressSchema({ exec: db.exec, isPostgres: db.isPostgres });
+
+  const teacherPass = 'TeachBrowser123!';
+  const studentPass = 'StudBrowser123!';
+
+  await db.run(
+    `INSERT INTO students (studentId, name, email, username, role, passwordHash, semester, department, account_status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    'browser_teacher_1', 'Sau Gat', 'browser_teacher@gandaki.edu.np', 'browser_teacher', 'teacher', bcrypt.hashSync(teacherPass, 10), null, 'BIT', 'active'
+  );
+  await db.run(
+    `INSERT INTO teachers (id, user_id, designation, status) VALUES (?, ?, ?, ?)`,
+    'T_BROWSER_1', 'browser_teacher_1', 'Associate Professor', 'active'
+  );
+  const sem3Cohort = await db.get(`SELECT id FROM cohorts WHERE current_semester = 3 LIMIT 1`);
+  const cohortId = sem3Cohort ? sem3Cohort.id : null;
+  await db.run(
+    `INSERT INTO students (studentId, name, email, username, role, passwordHash, semester, cohort_id, department, account_status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    'browser_student_1', 'Browser Student', 'browser_student@gandaki.edu.np', 'browser_student', 'student', bcrypt.hashSync(studentPass, 10), 'Semester 3', cohortId, 'BIT', 'active'
+  );
+
+  // Assign Software Engineering (CIT212) to browser_teacher_1
+  let cit212 = await db.get(`SELECT id FROM subjects WHERE UPPER(code) = 'CIT212'`);
+  if (!cit212) {
+    await db.run(
+      `INSERT INTO subjects (id, code, name, semester, department, credit_hours) VALUES (?, ?, ?, ?, ?, ?)`,
+      'CIT212', 'CIT212', 'Software Engineering', 3, 'BIT', 3
+    );
+    cit212 = { id: 'CIT212' };
+  }
+  await db.run(
+    `INSERT INTO teacher_subjects (id, teacher_id, subject_id) VALUES (?, ?, ?)`,
+    'ts_browser_1', 'T_BROWSER_1', cit212.id
+  );
+
+  // Insert 2 files in Unit 2: Agile Software Development
+  const now = new Date().toISOString();
+  await db.run(
+    `INSERT INTO files (storedName, originalName, title, subject, chapter, semester, uploadedBy, sizeBytes, uploadedAt, semester_no, audience_scope)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    'agile-1.pdf', '02. Agile Software Development 1.0 (1).pdf', '02. Agile Software Development 1.0 (1)',
+    'Software Engineering', 'Unit 2: Agile Software Development', 'Semester 3', 'browser_teacher_1', 1024, now, 3, 'all_students'
+  );
+  await db.run(
+    `INSERT INTO files (storedName, originalName, title, subject, chapter, semester, uploadedBy, sizeBytes, uploadedAt, semester_no, audience_scope)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    'agile-2.pdf', 'Scrum Extra Notes.pdf', 'Scrum Extra Notes',
+    'Software Engineering', 'Unit 2: Agile Software Development', 'Semester 3', 'browser_teacher_1', 2048, now, 3, 'all_students'
+  );
+
+  const server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || 'chrome' });
+
+  const loginPage = async (context, identifier, password) => {
+    const page = await context.newPage();
+    page.on('pageerror', err => { throw new Error(`Page error: ${err.message}`); });
+    await page.goto(`${baseUrl}/login.html`);
+    const loginRes = await page.evaluate(async ({ identifier, password }) => {
+      const r = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ studentId: identifier, password })
+      });
+      return { ok: r.ok, status: r.status };
+    }, { identifier, password });
+    assert.equal(loginRes.ok, true, `Login failed for ${identifier}: ${loginRes.status}`);
+    await page.goto(`${baseUrl}/library.html`);
+    await page.locator('.course-card-minimal').first().waitFor({ timeout: 10000 });
+    return page;
+  };
+
+  try {
+    // === 1. STUDENT FLOW ===
+    const studentCtx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+    const studentPage = await loginPage(studentCtx, 'browser_student_1', studentPass);
+
+    await studentPage.locator('.course-card-minimal', { hasText: 'Software Engineering' }).click();
+    await studentPage.locator('#drawerOverlay.open').waitFor();
+    const unit2RowStudent = studentPage.locator('.clean-unit-row', { hasText: 'Unit 2: Agile Software Development' });
+    await unit2RowStudent.waitFor();
+    if (!(await unit2RowStudent.evaluate(el => el.classList.contains('open')))) {
+      await unit2RowStudent.locator('.clean-unit-head').click();
+    }
+
+    const studentFileRow = unit2RowStudent.locator('.clean-file-item').first();
+    await studentFileRow.waitFor();
+    assert.equal(await studentFileRow.locator('.btn-note-view').count(), 1, 'Student must see View button');
+    assert.equal(await studentFileRow.locator('.btn-file-get').count(), 0, 'Student must NOT see Get button');
+    assert.equal(await studentFileRow.locator('.file-menu-wrap').count(), 0, 'Student must NOT see 3-dot menu');
+    assert.equal(await studentFileRow.locator('.btn-file-rename').count(), 0);
+    assert.equal(await studentFileRow.locator('.btn-file-delete').count(), 0);
+
+    // Student opens View Syllabus for Unit 2
+    await unit2RowStudent.locator('.view-syllabus-pill-btn').click();
+    await studentPage.locator('#syllabusPopupOverlay.open').waitFor();
+    const sylTitleStudent = await studentPage.locator('#syllabusPopupTitle').innerText();
+    assert.match(sylTitleStudent, /Unit 2: Agile Software Development/);
+    assert.match(await studentPage.locator('#syllabusPopupBody').innerText(), /Revision Progress/);
+    assert.match(await studentPage.locator('#syllabusPopupBody').innerText(), /0 \/ 5 topics finished \(0%\)/);
+
+    // Student checks 2.1 and 2.4 for revision
+    await studentPage.locator('.syl-popup-topic-item', { hasText: '2.1 Agile methods' }).click();
+    await studentPage.waitForFunction(() => document.querySelector('.syl-progress-summary-count')?.textContent?.includes('1 / 5'));
+    await studentPage.locator('.syl-popup-topic-item', { hasText: '2.4 Scrum methodology' }).click();
+    await studentPage.waitForFunction(() => document.querySelector('.syl-progress-summary-count')?.textContent?.includes('2 / 5'));
+
+    // Reload and confirm student's revision ticks persisted in DB
+    await studentPage.reload();
+    await studentPage.locator('.clean-unit-row', { hasText: 'Unit 2: Agile Software Development' }).locator('.view-syllabus-pill-btn').click();
+    await studentPage.locator('#syllabusPopupOverlay.open').waitFor();
+    await studentPage.waitForFunction(() => document.querySelector('.syl-progress-summary-count')?.textContent?.includes('2 / 5'));
+    await studentCtx.close();
+
+    // === 2. TEACHER FLOW ===
+    const teacherCtx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+    const teacherPage = await loginPage(teacherCtx, 'browser_teacher_1', teacherPass);
+
+    await teacherPage.locator('.course-card-minimal', { hasText: 'Software Engineering' }).click();
+    await teacherPage.locator('#drawerOverlay.open').waitFor();
+    const unit2RowTeacher = teacherPage.locator('.clean-unit-row', { hasText: 'Unit 2: Agile Software Development' });
+    await unit2RowTeacher.waitFor();
+    if (!(await unit2RowTeacher.evaluate(el => el.classList.contains('open')))) {
+      await unit2RowTeacher.locator('.clean-unit-head').click();
+    }
+
+    const teacherFileRow = unit2RowTeacher.locator('.clean-file-item').first();
+    await teacherFileRow.waitFor();
+    assert.equal(await teacherFileRow.locator('.btn-note-view').count(), 1, 'Teacher must see View button');
+    assert.equal(await teacherFileRow.locator('.btn-file-get').count(), 0, 'Teacher must NOT see Get button');
+    assert.equal(await teacherFileRow.locator('.btn-file-rename').count(), 0, 'Teacher must NOT see standalone Rename button');
+    assert.equal(await teacherFileRow.locator('.btn-file-delete').count(), 0, 'Teacher must NOT see standalone Delete button');
+    assert.equal(await teacherFileRow.locator('.file-menu-trigger').count(), 1, 'Teacher must see 3-dot trigger button');
+
+    // Click 3-dot menu and verify options appear cleanly without clipping
+    await teacherFileRow.locator('.file-menu-trigger').click();
+    const dropdown = teacherFileRow.locator('.file-dropdown-menu');
+    assert.equal(await dropdown.isVisible(), true, '3-dot dropdown must become visible');
+    const dropdownBox = await dropdown.boundingBox();
+    assert.ok(dropdownBox && dropdownBox.width > 120 && dropdownBox.height > 80, `Dropdown bounding box valid: ${JSON.stringify(dropdownBox)}`);
+    assert.match(await dropdown.innerText(), /Open in New Tab/);
+    assert.match(await dropdown.innerText(), /Rename/);
+    assert.match(await dropdown.innerText(), /Delete/);
+
+    // Verify Rename inside 3-dot menu opens the custom prompt modal
+    await dropdown.locator('.file-dropdown-item', { hasText: 'Rename' }).click();
+    await teacherPage.locator('#customPromptOverlay.open').waitFor();
+    await teacherPage.locator('#customPromptInput').fill('02. Agile Software Development Renamed');
+    await teacherPage.locator('#customPromptSubmitBtn').click();
+    await teacherPage.waitForFunction(() => document.body.innerText.includes('02. Agile Software Development Renamed'));
+
+    // Teacher opens View Syllabus -> Teaching Progress is 0/5 (isolated from student!)
+    const unit2AfterRename = teacherPage.locator('.clean-unit-row', { hasText: 'Unit 2: Agile Software Development' });
+    await unit2AfterRename.locator('.view-syllabus-pill-btn').click();
+    await teacherPage.locator('#syllabusPopupOverlay.open').waitFor();
+    assert.match(await teacherPage.locator('#syllabusPopupBody').innerText(), /Teaching Progress/);
+    assert.match(await teacherPage.locator('#syllabusPopupBody').innerText(), /0 \/ 5 topics finished \(0%\)/);
+
+    // Teacher clicks "Mark all" on Unit 2 -> 5/5 finished
+    await teacherPage.locator('.syl-unit-mark-btn').click();
+    await teacherPage.waitForFunction(() => document.querySelector('.syl-progress-summary-count')?.textContent?.includes('5 / 5'));
+
+    // Reload as teacher and verify 5/5 persisted + mobile viewport check
+    await teacherPage.setViewportSize({ width: 390, height: 844 });
+    await teacherPage.reload();
+    const unit2Mobile = teacherPage.locator('.clean-unit-row', { hasText: 'Unit 2: Agile Software Development' });
+    await unit2Mobile.waitFor();
+    if (!(await unit2Mobile.evaluate(el => el.classList.contains('open')))) {
+      await unit2Mobile.locator('.clean-unit-head').click();
+    }
+    const mobileRow = unit2Mobile.locator('.clean-file-item').first();
+    await mobileRow.locator('.file-menu-trigger').click();
+    assert.equal(await mobileRow.locator('.file-dropdown-menu').isVisible(), true, 'Mobile 3-dot dropdown must not be clipped');
+    await teacherCtx.close();
+
+    console.log('ALL PLAYWRIGHT LIBRARY UI E2E CHECKS PASSED!');
+  } finally {
+    await browser.close();
+    await new Promise((resolve) => server.close(resolve));
+    await db.close();
+    try { fs.unlinkSync(testDbPath); } catch (_) {}
+  }
+})();

@@ -23,7 +23,7 @@
 
   // Per-endpoint TTL configuration (milliseconds)
   const ENDPOINT_TTLS = [
-    { pattern: /\/syllabus-data\.json/i, ttl: 24 * 60 * 60 * 1000, public: true }, // 24 hours
+    { pattern: /\/syllabus-(?:app-)?data\.json/i, ttl: 24 * 60 * 60 * 1000, public: true }, // 24 hours
     { pattern: /^\/api\/routine/i, ttl: 10 * 60 * 1000, public: false },           // 10 minutes
     { pattern: /^\/api\/posts\?.*type=notice/i, ttl: 5 * 60 * 1000, public: false }, // 5 minutes (notices)
     { pattern: /^\/api\/(library\/files|files|library\/stats|library\/custom-chapters)/i, ttl: 2 * 60 * 1000, public: false }, // 2 minutes (library)

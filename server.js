@@ -880,7 +880,7 @@ app.use(express.static(path.join(__dirname, 'public'), {
       return;
     }
     const lower = filePath.toLowerCase();
-    if (lower.endsWith('syllabus-data.json')) {
+    if (lower.endsWith('syllabus-data.json') || lower.endsWith('syllabus-app-data.json')) {
       res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
     } else if (lower.endsWith('.html')) {
       res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
@@ -4977,6 +4977,60 @@ app.post('/api/library/files/reorder', requireLogin, async (req, res) => {
     });
   } catch (err) {
     res.status(err.status || 400).json({ message: err.message || 'Could not reorder notes.' });
+  }
+});
+
+// Strictly per-user syllabus topic completion (teachers track taught topics; students track revision)
+const {
+  ensureSyllabusProgressSchema,
+  getUserSyllabusProgress,
+  saveUserSyllabusProgressUpdates
+} = require('./lib/syllabus-progress');
+
+let syllabusProgressSchemaReady = null;
+async function ensureSyllabusProgressReady() {
+  if (!syllabusProgressSchemaReady) {
+    syllabusProgressSchemaReady = ensureSyllabusProgressSchema({ exec: db.exec, isPostgres: db.isPostgres })
+      .catch((err) => {
+        syllabusProgressSchemaReady = null;
+        throw err;
+      });
+  }
+  return syllabusProgressSchemaReady;
+}
+
+app.get('/api/library/syllabus-progress', requireLogin, async (req, res) => {
+  try {
+    await ensureSyllabusProgressReady();
+    const callerId = req.user?.studentId || req.student?.studentId || req.session?.studentId;
+    const subjectKey = req.query.subjectKey ? String(req.query.subjectKey).trim() : null;
+    const result = await getUserSyllabusProgress(db, callerId, subjectKey);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(result);
+  } catch (err) {
+    res.status(err.status || 400).json({ message: err.message || 'Could not load syllabus progress.' });
+  }
+});
+
+app.post('/api/library/syllabus-progress', requireLogin, async (req, res) => {
+  try {
+    await ensureSyllabusProgressReady();
+    const callerId = req.user?.studentId || req.student?.studentId || req.session?.studentId;
+    const subjectKey = req.body?.subjectKey;
+    const updates = Array.isArray(req.body?.updates)
+      ? req.body.updates
+      : (req.body && req.body.topicKey !== undefined
+          ? [{
+              topicKey: req.body.topicKey,
+              unitNumber: req.body.unitNumber,
+              topicText: req.body.topicText,
+              completed: req.body.completed
+            }]
+          : []);
+    const result = await saveUserSyllabusProgressUpdates(db, callerId, subjectKey, updates);
+    res.json(result);
+  } catch (err) {
+    res.status(err.status || 400).json({ message: err.message || 'Could not save syllabus progress.' });
   }
 });
 

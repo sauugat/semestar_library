@@ -1300,6 +1300,7 @@ CREATE INDEX IF NOT EXISTS idx_submission_events_lookup ON submission_events (as
       await require('./lib/teacher-service').ensureTeacherSchema({ exec, isPostgres });
       await require('./lib/attendance-service').ensureAttendanceSchema({ exec, isPostgres });
       await require('./lib/marks-service').ensureMarksSchema({ exec, isPostgres });
+      await require('./lib/syllabus-progress').ensureSyllabusProgressSchema({ exec, isPostgres });
       await require('./migrations/003-perf-audit-indexes').ensurePerfAuditIndexes(exec);
 
     } catch (err) {
@@ -1407,7 +1408,7 @@ async function verifyStartupReady() {
     try {
       if (isPostgres && pgPool) {
         const res = await pgPool.query(
-          "SELECT to_regclass('public.students') AS students_tbl, to_regclass('public.posts') AS posts_tbl, to_regclass('public.exam_configurations') AS exam_cfg_tbl, to_regclass('public.student_marks') AS student_marks_tbl, to_regclass('public.marks_audit_logs') AS marks_audit_tbl, to_regclass('public.advertisements') AS ads_tbl"
+          "SELECT to_regclass('public.students') AS students_tbl, to_regclass('public.posts') AS posts_tbl, to_regclass('public.exam_configurations') AS exam_cfg_tbl, to_regclass('public.student_marks') AS student_marks_tbl, to_regclass('public.marks_audit_logs') AS marks_audit_tbl, to_regclass('public.advertisements') AS ads_tbl, to_regclass('public.syllabus_topic_progress') AS syllabus_progress_tbl"
         );
         const row = res.rows && res.rows[0];
         if (row && row.students_tbl && row.posts_tbl) {
@@ -1418,6 +1419,10 @@ async function verifyStartupReady() {
           if (!row.ads_tbl) {
             const { ensureAdvertisementsSchema } = require('./lib/advertisements');
             await ensureAdvertisementsSchema({ exec, isPostgres });
+          }
+          if (!row.syllabus_progress_tbl) {
+            const { ensureSyllabusProgressSchema } = require('./lib/syllabus-progress');
+            await ensureSyllabusProgressSchema({ exec, isPostgres });
           }
           return { ready: true, mode: "fast-check" };
         }

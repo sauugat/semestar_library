@@ -45,7 +45,7 @@
   <link rel="stylesheet" href="chatbot.css?v=25">
   <link rel="stylesheet" href="auth-modal.css?v=25">
   <script src="auth-modal.js?v=27" defer></script>
-  <script src="syllabus-helper.js?v=25"></script>
+  <script src="syllabus-helper.js?v=26"></script>
   <script src="/academic-context.js"></script>
   <style>
     /* ==========================================================================
@@ -461,11 +461,18 @@
       scroll-behavior: smooth;
     }
 
-    .course-card-minimal,
-    .clean-file-item {
+    .course-card-minimal {
       contain: layout paint;
       transform: translate3d(0, 0, 0);
       backface-visibility: hidden;
+    }
+
+    .clean-file-item {
+      contain: none !important;
+      transform: none !important;
+      overflow: visible !important;
+      position: relative;
+      z-index: 1;
     }
 
     /* Split-Workspace Overlay */
@@ -1015,15 +1022,22 @@
       transform: translateY(-1px);
     }
 
+    .clean-file-item.menu-open {
+      z-index: 650 !important;
+      transform: none !important;
+    }
+
+    .clean-file-item.menu-open:hover {
+      transform: none !important;
+    }
+
     .clean-file-item.active-viewing {
       border-color: #111827;
       background: #f3f4f6;
       box-shadow: 0 0 0 2px rgba(17, 24, 39, 0.12);
     }
 
-    /* Hide Rename, Delete Icon, and Add Note to Chapter when a file is open in preview */
-    .drawer-workspace.reading-file .btn-file-rename,
-    .drawer-workspace.reading-file .btn-file-delete,
+    /* Hide Add Note to Chapter when a file is open in preview */
     .drawer-workspace.reading-file .chapter-quick-upload-btn,
     .drawer-workspace.reading-file .chapter-add-note-row {
       display: none !important;
@@ -2881,7 +2895,7 @@
         align-items: stretch !important;
         gap: 10px !important;
         padding: 12px 14px !important;
-        overflow: hidden !important;
+        overflow: visible !important;
       }
 
       .clean-file-left {
@@ -3064,6 +3078,807 @@
     body.dark-mode .auth-gate-btn {
       background: #ffffff;
       color: #000000;
+    }
+
+    /* ==========================================================================
+       FILE ROW 3-DOT MENU (TEACHER / EDITABLE NOTES)
+       ========================================================================== */
+    .file-menu-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+      z-index: 20;
+    }
+
+    .file-menu-wrap.open {
+      z-index: 750;
+    }
+
+    .file-menu-trigger {
+      width: 30px;
+      height: 29px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: #f3f4f6;
+      color: #111827;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      outline: none !important;
+      box-shadow: none !important;
+      transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+    }
+
+    .file-menu-trigger:hover,
+    .file-menu-trigger:focus,
+    .file-menu-wrap.open .file-menu-trigger {
+      background: #e5e7eb !important;
+      color: #111827 !important;
+      border-color: #d1d5db !important;
+    }
+
+    [data-theme="dark"] .file-menu-trigger,
+    body.dark-mode .file-menu-trigger {
+      background: var(--bg-surface-raised, #202020) !important;
+      color: var(--text-primary, #f5f5f5) !important;
+      border-color: var(--border-strong, #4a4a4a) !important;
+    }
+
+    [data-theme="dark"] .file-menu-trigger:hover,
+    body.dark-mode .file-menu-trigger:hover,
+    [data-theme="dark"] .file-menu-trigger:focus,
+    body.dark-mode .file-menu-trigger:focus,
+    [data-theme="dark"] .file-menu-wrap.open .file-menu-trigger,
+    body.dark-mode .file-menu-wrap.open .file-menu-trigger {
+      background: #3a3a3c !important;
+      color: var(--text-primary, #f5f5f5) !important;
+      border-color: #52525b !important;
+    }
+
+    .file-dropdown-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      min-width: 176px;
+      background: var(--surface, #ffffff);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.16);
+      padding: 5px;
+      z-index: 999;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .file-dropdown-menu.open-upward {
+      top: auto;
+      bottom: calc(100% + 6px);
+    }
+
+    [data-theme="dark"] .file-dropdown-menu,
+    body.dark-mode .file-dropdown-menu {
+      background: #1c1c1e;
+      border-color: #38383a;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+    }
+
+    .file-menu-wrap.open .file-dropdown-menu {
+      display: flex;
+    }
+
+    .file-dropdown-item {
+      width: 100%;
+      padding: 8px 11px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      font-family: inherit;
+      text-align: left;
+      text-decoration: none;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.14s ease, color 0.14s ease;
+      box-sizing: border-box;
+      outline: none !important;
+    }
+
+    .file-dropdown-item:hover {
+      background: #f3f4f6;
+      color: #111827;
+    }
+
+    [data-theme="dark"] .file-dropdown-item:hover,
+    body.dark-mode .file-dropdown-item:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #f5f5f5;
+    }
+
+    .file-dropdown-item.danger {
+      color: #374151;
+    }
+
+    .file-dropdown-item.danger:hover {
+      background: #e5e7eb;
+      color: #000000;
+    }
+
+    [data-theme="dark"] .file-dropdown-item.danger,
+    body.dark-mode .file-dropdown-item.danger {
+      color: #d4d4d8;
+    }
+
+    [data-theme="dark"] .file-dropdown-item.danger:hover,
+    body.dark-mode .file-dropdown-item.danger:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+    }
+
+    .file-dropdown-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 3px 4px;
+      opacity: 0.7;
+    }
+
+    /* ==========================================================================
+       IN-PAGE SYLLABUS POP-UP MODAL, VIEW SYLLABUS PILLS & TOPIC PROGRESS
+       ========================================================================== */
+    .drawer-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .clean-unit-head {
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .clean-unit-head-title {
+      min-width: 0;
+      flex: 1 1 160px;
+      line-height: 1.35;
+    }
+
+    .clean-unit-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .view-syllabus-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(17, 24, 39, 0.22);
+      background: #f3f4f6;
+      color: #111827;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+    }
+
+    .view-syllabus-pill-btn:hover {
+      background: #e5e7eb;
+      border-color: #111827;
+      transform: translateY(-1px);
+    }
+
+    .view-syllabus-pill-btn.card-syllabus-btn {
+      padding: 3.5px 9px;
+      font-size: 11px;
+    }
+
+    .view-syllabus-pill-btn.drawer-syllabus-btn {
+      padding: 6px 13px;
+      font-size: 12px;
+      background: #111827;
+      color: #ffffff;
+      border-color: #111827;
+    }
+
+    .view-syllabus-pill-btn.drawer-syllabus-btn:hover {
+      background: #27272a;
+      border-color: #27272a;
+    }
+
+    [data-theme="dark"] .view-syllabus-pill-btn,
+    body.dark-mode .view-syllabus-pill-btn {
+      background: #242426 !important;
+      color: #f4f4f5 !important;
+      border-color: rgba(255, 255, 255, 0.2) !important;
+    }
+
+    [data-theme="dark"] .view-syllabus-pill-btn:hover,
+    body.dark-mode .view-syllabus-pill-btn:hover {
+      background: #323236 !important;
+      border-color: rgba(255, 255, 255, 0.36) !important;
+    }
+
+    [data-theme="dark"] .view-syllabus-pill-btn.drawer-syllabus-btn,
+    body.dark-mode .view-syllabus-pill-btn.drawer-syllabus-btn {
+      background: #f4f4f5 !important;
+      color: #09090b !important;
+      border-color: #f4f4f5 !important;
+    }
+
+    [data-theme="dark"] .view-syllabus-pill-btn.drawer-syllabus-btn:hover,
+    body.dark-mode .view-syllabus-pill-btn.drawer-syllabus-btn:hover {
+      background: #e4e4e7 !important;
+    }
+
+    [data-theme="dark"] .view-syllabus-pill-btn.drawer-syllabus-btn svg,
+    body.dark-mode .view-syllabus-pill-btn.drawer-syllabus-btn svg {
+      stroke: #09090b !important;
+    }
+
+    .syllabus-popup-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.62);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      z-index: 2400;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.22s var(--ease-apple), visibility 0.22s ease;
+    }
+
+    .syllabus-popup-overlay.open {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .syllabus-popup-card {
+      width: 100%;
+      max-width: 680px;
+      max-height: 85vh;
+      background: #ffffff;
+      color: #111827;
+      border: 1px solid rgba(0, 0, 0, 0.14);
+      border-radius: 22px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: translateY(16px) scale(0.97);
+      transition: transform 0.26s var(--ease-apple);
+    }
+
+    .syllabus-popup-overlay.open .syllabus-popup-card {
+      transform: translateY(0) scale(1);
+    }
+
+    .syllabus-popup-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 18px 20px 15px;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+      background: #ffffff;
+      flex-shrink: 0;
+    }
+
+    .syllabus-popup-head-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 5px;
+    }
+
+    .syl-popup-code-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: #27272a;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+    }
+
+    .syl-popup-meta-text {
+      font-size: 12px;
+      font-weight: 600;
+      color: #6b7280;
+    }
+
+    .syllabus-popup-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 800;
+      line-height: 1.3;
+      color: #111827;
+      letter-spacing: -0.02em;
+    }
+
+    .syllabus-popup-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .syl-popup-full-btn {
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(0, 0, 0, 0.16);
+      background: #f3f4f6;
+      color: #111827;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .syl-popup-full-btn:hover {
+      background: #e5e7eb;
+      border-color: #111827;
+    }
+
+    .syllabus-popup-body {
+      padding: 16px 20px 26px;
+      overflow-y: auto;
+      flex: 1;
+      overscroll-behavior: contain;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: #f8f9fa;
+    }
+
+    .syl-progress-summary {
+      background: #ffffff;
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      border-radius: 14px;
+      padding: 12px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .syl-progress-summary-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .syl-progress-summary-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #111827;
+    }
+
+    .syl-progress-summary-count {
+      font-size: 12px;
+      font-weight: 700;
+      color: #52525b;
+    }
+
+    .syl-progress-bar-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.08);
+      overflow: hidden;
+    }
+
+    .syl-progress-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: #111827;
+      transition: width 0.22s ease;
+    }
+
+    .syl-popup-section-card {
+      background: #ffffff;
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      border-radius: 16px;
+      padding: 15px 16px;
+    }
+
+    .syl-popup-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .syl-popup-section-label {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #52525b;
+      margin: 0 0 7px;
+    }
+
+    .syl-popup-section-head .syl-popup-section-label {
+      margin: 0;
+    }
+
+    .syl-popup-paragraph {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.58;
+      color: #3f3f46;
+    }
+
+    .syl-popup-unit-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 9px;
+    }
+
+    .syl-popup-unit-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 7px;
+      background: #27272a;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .syl-popup-unit-title {
+      flex: 1;
+      min-width: 140px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #111827;
+      line-height: 1.35;
+    }
+
+    .syl-unit-head-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+      margin-left: auto;
+    }
+
+    .syl-popup-unit-hours {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #71717a;
+      flex-shrink: 0;
+    }
+
+    .syl-unit-progress-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #f3f4f6;
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      color: #3f3f46;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .syl-unit-progress-pill.all-done {
+      background: #111827;
+      border-color: #111827;
+      color: #ffffff;
+    }
+
+    .syl-unit-mark-btn {
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(0, 0, 0, 0.15);
+      background: #ffffff;
+      color: #111827;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .syl-unit-mark-btn:hover {
+      background: #f3f4f6;
+      border-color: #111827;
+    }
+
+    .syl-popup-topics {
+      border-top: 1px solid rgba(0, 0, 0, 0.08);
+      padding-top: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .syl-popup-topic-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #3f3f46;
+    }
+
+    .syl-popup-topic-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 6px 8px;
+      margin: 0 -8px;
+      border-radius: 9px;
+      font-size: 13px;
+      line-height: 1.48;
+      color: #1f2937;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.14s ease;
+    }
+
+    .syl-popup-topic-item:hover {
+      background: rgba(17, 24, 39, 0.04);
+    }
+
+    .syl-topic-checkbox-input {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+      pointer-events: none;
+    }
+
+    .syl-topic-check-box {
+      width: 17px;
+      height: 17px;
+      margin-top: 1px;
+      border-radius: 5px;
+      border: 1.6px solid rgba(17, 24, 39, 0.35);
+      background: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .syl-topic-check-box svg {
+      width: 11px;
+      height: 11px;
+      stroke: #ffffff;
+      stroke-width: 3;
+      fill: none;
+      opacity: 0;
+      transform: scale(0.75);
+      transition: opacity 0.14s ease, transform 0.14s ease;
+    }
+
+    .syl-topic-checkbox-input:checked + .syl-topic-check-box {
+      background: #111827;
+      border-color: #111827;
+    }
+
+    .syl-topic-checkbox-input:checked + .syl-topic-check-box svg {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .syl-topic-checkbox-input:focus-visible + .syl-topic-check-box {
+      box-shadow: 0 0 0 2px rgba(17, 24, 39, 0.25);
+    }
+
+    .syl-topic-label-text {
+      flex: 1;
+      min-width: 0;
+      transition: color 0.14s ease, opacity 0.14s ease;
+    }
+
+    .syl-popup-topic-item.completed .syl-topic-label-text {
+      color: #6b7280;
+      text-decoration: line-through;
+      text-decoration-thickness: 1.2px;
+      text-decoration-color: rgba(107, 114, 128, 0.65);
+    }
+
+    .syl-popup-bullet {
+      color: #71717a;
+      font-weight: 700;
+      line-height: 1.45;
+      flex-shrink: 0;
+    }
+
+    [data-theme="dark"] .syllabus-popup-card,
+    body.dark-mode .syllabus-popup-card {
+      background: #111113;
+      color: #f4f4f5;
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+
+    [data-theme="dark"] .syllabus-popup-header,
+    body.dark-mode .syllabus-popup-header {
+      background: #111113;
+      border-bottom-color: #27272a;
+    }
+
+    [data-theme="dark"] .syllabus-popup-title,
+    body.dark-mode .syllabus-popup-title,
+    [data-theme="dark"] .syl-popup-unit-title,
+    body.dark-mode .syl-popup-unit-title,
+    [data-theme="dark"] .syl-progress-summary-label,
+    body.dark-mode .syl-progress-summary-label {
+      color: #f4f4f5;
+    }
+
+    [data-theme="dark"] .syl-popup-meta-text,
+    body.dark-mode .syl-popup-meta-text,
+    [data-theme="dark"] .syl-popup-unit-hours,
+    body.dark-mode .syl-popup-unit-hours,
+    [data-theme="dark"] .syl-progress-summary-count,
+    body.dark-mode .syl-progress-summary-count {
+      color: #a1a1aa;
+    }
+
+    [data-theme="dark"] .syl-popup-full-btn,
+    body.dark-mode .syl-popup-full-btn {
+      background: #242426;
+      color: #f4f4f5;
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+
+    [data-theme="dark"] .syl-popup-full-btn:hover,
+    body.dark-mode .syl-popup-full-btn:hover {
+      background: #323236;
+      border-color: rgba(255, 255, 255, 0.34);
+    }
+
+    [data-theme="dark"] .syllabus-popup-body,
+    body.dark-mode .syllabus-popup-body {
+      background: #0a0a0c;
+    }
+
+    [data-theme="dark"] .syl-popup-section-card,
+    body.dark-mode .syl-popup-section-card,
+    [data-theme="dark"] .syl-progress-summary,
+    body.dark-mode .syl-progress-summary {
+      background: #18181b;
+      border-color: #27272a;
+    }
+
+    [data-theme="dark"] .syl-progress-bar-track,
+    body.dark-mode .syl-progress-bar-track {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    [data-theme="dark"] .syl-progress-bar-fill,
+    body.dark-mode .syl-progress-bar-fill {
+      background: #f4f4f5;
+    }
+
+    [data-theme="dark"] .syl-popup-section-label,
+    body.dark-mode .syl-popup-section-label {
+      color: #a1a1aa;
+    }
+
+    [data-theme="dark"] .syl-popup-paragraph,
+    body.dark-mode .syl-popup-paragraph,
+    [data-theme="dark"] .syl-popup-topic-row,
+    body.dark-mode .syl-popup-topic-row,
+    [data-theme="dark"] .syl-popup-topic-item,
+    body.dark-mode .syl-popup-topic-item {
+      color: #d4d4d8;
+    }
+
+    [data-theme="dark"] .syl-popup-topic-item:hover,
+    body.dark-mode .syl-popup-topic-item:hover {
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    [data-theme="dark"] .syl-topic-check-box,
+    body.dark-mode .syl-topic-check-box {
+      background: #242426;
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+
+    [data-theme="dark"] .syl-topic-checkbox-input:checked + .syl-topic-check-box,
+    body.dark-mode .syl-topic-checkbox-input:checked + .syl-topic-check-box {
+      background: #f4f4f5;
+      border-color: #f4f4f5;
+    }
+
+    [data-theme="dark"] .syl-topic-checkbox-input:checked + .syl-topic-check-box svg,
+    body.dark-mode .syl-topic-checkbox-input:checked + .syl-topic-check-box svg {
+      stroke: #09090b;
+    }
+
+    [data-theme="dark"] .syl-popup-topic-item.completed .syl-topic-label-text,
+    body.dark-mode .syl-popup-topic-item.completed .syl-topic-label-text {
+      color: #71717a;
+      text-decoration-color: rgba(161, 161, 170, 0.55);
+    }
+
+    [data-theme="dark"] .syl-unit-progress-pill,
+    body.dark-mode .syl-unit-progress-pill {
+      background: #242426;
+      border-color: #3f3f46;
+      color: #d4d4d8;
+    }
+
+    [data-theme="dark"] .syl-unit-progress-pill.all-done,
+    body.dark-mode .syl-unit-progress-pill.all-done {
+      background: #f4f4f5;
+      border-color: #f4f4f5;
+      color: #09090b;
+    }
+
+    [data-theme="dark"] .syl-unit-mark-btn,
+    body.dark-mode .syl-unit-mark-btn {
+      background: #242426;
+      border-color: rgba(255, 255, 255, 0.18);
+      color: #f4f4f5;
+    }
+
+    [data-theme="dark"] .syl-unit-mark-btn:hover,
+    body.dark-mode .syl-unit-mark-btn:hover {
+      background: #323236;
+      border-color: rgba(255, 255, 255, 0.36);
+    }
+
+    [data-theme="dark"] .syl-popup-topics,
+    body.dark-mode .syl-popup-topics {
+      border-top-color: #27272a;
+    }
+
+    @media (max-width: 768px) {
+      .syllabus-popup-overlay {
+        align-items: flex-end;
+        padding: 0;
+      }
+
+      .syllabus-popup-card {
+        max-width: 100%;
+        max-height: 86vh;
+        border-radius: 22px 22px 0 0;
+        transform: translateY(28px);
+      }
+
+      .syllabus-popup-header {
+        padding: 15px 16px 13px;
+      }
+
+      .syllabus-popup-body {
+        padding: 14px 16px 24px;
+      }
     }
   </style>
   <link rel="stylesheet" href="auth-modal.css?v=25">
@@ -3348,12 +4163,18 @@
           <div style="display:flex; align-items:center; padding-right:36px;">
             <h2 style="font-size:18px; font-weight:800; margin:0; color:var(--text); line-height:1.3; width:100%;" id="dCourseTitle">Course Title</h2>
           </div>
-          <button type="button" id="dUploadBtn" class="upload-cta-btn" style="display:none; margin-top:10px; padding:6px 14px; font-size:12px;">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
-            </svg>
-            <span>+ Upload Note</span>
-          </button>
+          <div class="drawer-header-actions" id="dHeaderActionsRow">
+            <button type="button" id="dViewSyllabusBtn" class="view-syllabus-pill-btn drawer-syllabus-btn" style="display:none;" onclick="openDrawerSubjectSyllabus(event)" title="View full subject syllabus">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              <span>View Syllabus</span>
+            </button>
+            <button type="button" id="dUploadBtn" class="upload-cta-btn" style="display:none; padding:6px 14px; font-size:12px;">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
+              </svg>
+              <span>+ Upload Note</span>
+            </button>
+          </div>
         </div>
 
         <div class="drawer-body" id="drawerBody">
@@ -3551,6 +4372,25 @@
     </div>
   </div>
 
+  <!-- IN-PAGE SYLLABUS POP-UP MODAL (MATCHES MOBILE APP SYLLABUS DATA + TOPIC PROGRESS) -->
+  <div class="syllabus-popup-overlay" id="syllabusPopupOverlay" onclick="if (event.target === this) closeLibrarySyllabusModal();">
+    <div class="syllabus-popup-card" role="dialog" aria-modal="true" aria-labelledby="syllabusPopupTitle">
+      <div class="syllabus-popup-header">
+        <div style="flex:1; min-width:0;">
+          <div class="syllabus-popup-head-meta" id="syllabusPopupMetaRow"></div>
+          <h3 class="syllabus-popup-title" id="syllabusPopupTitle">Syllabus</h3>
+        </div>
+        <div class="syllabus-popup-head-actions">
+          <button type="button" class="syl-popup-full-btn" id="syllabusPopupFullBtn" style="display:none;" onclick="switchSyllabusPopupToFullSubject()" title="View full subject syllabus">
+            Full Subject
+          </button>
+          <button type="button" class="modal-close-btn" id="syllabusPopupCloseBtn" onclick="closeLibrarySyllabusModal()" aria-label="Close syllabus popup" title="Close">&times;</button>
+        </div>
+      </div>
+      <div class="syllabus-popup-body" id="syllabusPopupBody"></div>
+    </div>
+  </div>
+
   <!-- HIDDEN MULTI-FILE INPUT FOR DIRECT CHAPTER UPLOAD -->
   <input type="file" id="chapterQuickFileInput" multiple hidden />
 
@@ -3661,6 +4501,10 @@
     };
 
     let SYLLABUS_DATA = null;
+    let APP_SYLLABUS_DATA = null;
+    let ACTIVE_SYLLABUS_MODAL_STATE = null;
+    let SYLLABUS_PROGRESS_MAP = new Map();
+    let SYLLABUS_PROGRESS_LOADED = false;
     let ALL_COURSES = [];
     let FILE_STATS = [];
     let ALL_FILES = [];
@@ -3700,6 +4544,7 @@
 
       syllabusData.semesters.forEach(sem => {
         (sem.courses || []).forEach(c => {
+          if (!c.originalTitle) c.originalTitle = c.title;
           const cCode = String(c.code || '').trim().toUpperCase();
           const cTitleLower = String(c.title || '').trim().toLowerCase();
           if (cCode && renames[cCode]) {
@@ -3718,8 +4563,31 @@
 
       baseCourses.forEach(c => {
         const key = (c.title || '').toLowerCase().trim();
-        if (key) courseMap.set(key, c);
+        if (key) {
+          if (!c.originalTitle) c.originalTitle = c.title;
+          courseMap.set(key, c);
+        }
       });
+
+      // Include any canonical electives present in the mobile app syllabus (e.g. 15 vs 12)
+      if (APP_SYLLABUS_DATA && Array.isArray(APP_SYLLABUS_DATA.electives)) {
+        APP_SYLLABUS_DATA.electives.forEach(ec => {
+          const key = (ec.title || '').toLowerCase().trim();
+          if (key && !courseMap.has(key)) {
+            courseMap.set(key, {
+              title: ec.title,
+              originalTitle: ec.title,
+              code: ec.code || 'ELE',
+              credit: ec.creditDisplay || String(ec.credit || '3'),
+              contents: '',
+              rawSemester: 'Electives',
+              semester: 'Electives',
+              year: 'Electives',
+              semId: 'Electives'
+            });
+          }
+        });
+      }
 
       const candidateSubjects = [];
       if (Array.isArray(FILE_STATS)) {
@@ -3786,6 +4654,7 @@
           if (matched) {
             matched = {
               ...matched,
+              originalTitle: matched.originalTitle || matched.title,
               title: sName || matched.title,
               code: sCode || matched.code,
               rawSemester: rawSem,
@@ -3818,6 +4687,660 @@
       ALL_COURSES = Array.from(courseMap.values());
     }
 
+    // =========================================================================
+    // IN-PAGE SYLLABUS POP-UP MODAL & PER-USER TOPIC PROGRESS
+    // =========================================================================
+
+    function parseUnitNumberFromLabel(label) {
+      const m = String(label || '').trim().match(/^(?:Unit\s*)?(\d+)(?:\s*[:.\-\s]|$)/i);
+      return m ? Number(m[1]) : null;
+    }
+
+    function findAppCourseForLibrary(course) {
+      if (!APP_SYLLABUS_DATA || !course || !window.SyllabusHelper || typeof window.SyllabusHelper.findAppCourse !== 'function') {
+        return null;
+      }
+      return window.SyllabusHelper.findAppCourse(APP_SYLLABUS_DATA, course);
+    }
+
+    function getPreferredCourseUnits(course) {
+      if (!course) return [];
+      if (APP_SYLLABUS_DATA && window.SyllabusHelper && typeof window.SyllabusHelper.getCourseUnitsPreferApp === 'function') {
+        return window.SyllabusHelper.getCourseUnitsPreferApp(APP_SYLLABUS_DATA, course);
+      }
+      return course.contents ? window.SyllabusHelper.parseCourseUnits(course.contents) : [];
+    }
+
+    function getCourseLookupTarget(courseOrTitle, fallbackCode = '') {
+      if (courseOrTitle && typeof courseOrTitle === 'object') return courseOrTitle;
+      const titleStr = String(courseOrTitle || '').trim();
+      const codeStr = String(fallbackCode || '').trim();
+      if (!titleStr && !codeStr) return null;
+      const found = (ALL_COURSES || []).find(c =>
+        (titleStr && String(c.title || '').toLowerCase() === titleStr.toLowerCase()) ||
+        (codeStr && codeStr.toUpperCase() !== 'COURSE' && codeStr.toUpperCase() !== 'ELE' && String(c.code || '').toUpperCase() === codeStr.toUpperCase())
+      ) || (window.SyllabusHelper ? window.SyllabusHelper.findCourse(SYLLABUS_DATA, titleStr || codeStr) : null);
+      if (found) return found;
+      return { title: titleStr || codeStr, code: codeStr || 'COURSE', contents: '' };
+    }
+
+    function renderSyllabusBookIconSvg(size = 12) {
+      return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`;
+    }
+
+    function renderViewSyllabusChapterBtnHtml(course, unitNum, displayUnitLabel) {
+      if (!course) return '';
+      const appCourse = findAppCourseForLibrary(course);
+      const resolvedNum = (unitNum !== undefined && unitNum !== null && String(unitNum).trim() !== '')
+        ? Number(unitNum)
+        : parseUnitNumberFromLabel(displayUnitLabel);
+      if (!Number.isFinite(resolvedNum)) return '';
+      if (course.isCustom && !appCourse) return '';
+      if (appCourse && !(appCourse.units || []).some(u => Number(u.unitNumber) === resolvedNum)) {
+        return '';
+      }
+      return `<button type="button" class="view-syllabus-pill-btn" onclick="openDrawerChapterSyllabus('${escapeJs(String(resolvedNum))}', '${escapeJs(displayUnitLabel || '')}', event)" title="View syllabus for Unit ${escapeHtml(String(resolvedNum))}">${renderSyllabusBookIconSvg(12)}<span>View Syllabus</span></button>`;
+    }
+
+    function renderSearchChapterSyllabusBtnHtml(ch) {
+      if (!ch || ch.unitNum === null || ch.unitNum === undefined || String(ch.unitNum).trim() === '') return '';
+      const resolvedNum = Number(ch.unitNum);
+      if (!Number.isFinite(resolvedNum)) return '';
+      if (ch.isCustom && !ch.hasAppSyllabus) return '';
+      const fullLabel = `Unit ${resolvedNum}: ${ch.unitTitle || ''}`;
+      return `<button type="button" class="view-syllabus-pill-btn" onclick="openSearchChapterSyllabus('${escapeJs(ch.courseTitle)}', '${escapeJs(ch.courseCode || '')}', '${escapeJs(String(resolvedNum))}', '${escapeJs(fullLabel)}', event)" title="View syllabus for Unit ${escapeHtml(String(resolvedNum))}">${renderSyllabusBookIconSvg(12)}<span>View Syllabus</span></button>`;
+    }
+
+    function renderViewSyllabusLabBtnHtml(course, labDisplayLabel) {
+      if (!course) return '';
+      const appCourse = findAppCourseForLibrary(course);
+      if (!appCourse) return '';
+      const hasLabInfo = (Array.isArray(appCourse.laboratoryWork) && appCourse.laboratoryWork.length > 0) ||
+        (Array.isArray(appCourse.practicalQuestions) && appCourse.practicalQuestions.length > 0) ||
+        (Array.isArray(appCourse.projectGuidelines) && appCourse.projectGuidelines.length > 0);
+      if (!hasLabInfo) return '';
+      return `<button type="button" class="view-syllabus-pill-btn" onclick="openDrawerLabSyllabus('${escapeJs(labDisplayLabel || 'Laboratory Work')}', event)" title="View lab & practical syllabus">${renderSyllabusBookIconSvg(12)}<span>View Syllabus</span></button>`;
+    }
+
+    async function ensureAppSyllabusData() {
+      if (APP_SYLLABUS_DATA) return APP_SYLLABUS_DATA;
+      if (window.SyllabusHelper && typeof window.SyllabusHelper.loadAppSyllabusData === 'function') {
+        APP_SYLLABUS_DATA = await window.SyllabusHelper.loadAppSyllabusData();
+      }
+      return APP_SYLLABUS_DATA;
+    }
+
+    function getCanonicalSyllabusSubjectKey(course, appCourse) {
+      const target = appCourse || course || {};
+      const code = String(target.code || 'COURSE').trim().toUpperCase() || 'COURSE';
+      const rawTitle = appCourse
+        ? appCourse.title
+        : (target.originalTitle || target.title || '');
+      const normTitle = String(rawTitle || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      return `${code}::${normTitle || 'subject'}`.slice(0, 200);
+    }
+
+    function makeSyllabusTopicKey(unitNumber, topicIdx) {
+      return `unit:${Number(unitNumber) || 0}:topic:${Number(topicIdx) || 0}`;
+    }
+
+    function makeLabTopicKey(sectionSlug, idx) {
+      const slug = String(sectionSlug || 'lab').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'lab';
+      return `lab:${slug}:${Number(idx) || 0}`;
+    }
+
+    function getCompletedTopicSet(subjectKey) {
+      if (!subjectKey) return new Set();
+      return SYLLABUS_PROGRESS_MAP.get(subjectKey) || new Set();
+    }
+
+    function setCompletedTopicSet(subjectKey, keys) {
+      if (!subjectKey) return;
+      SYLLABUS_PROGRESS_MAP.set(subjectKey, new Set(Array.isArray(keys) ? keys : []));
+    }
+
+    function isSyllabusTopicCompleted(subjectKey, topicKey) {
+      const set = SYLLABUS_PROGRESS_MAP.get(subjectKey);
+      return Boolean(set && set.has(topicKey));
+    }
+
+    function getSyllabusProgressRoleLabel() {
+      const ctx = window.ACADEMIC_CONTEXT;
+      return (ctx && ctx.role === 'teacher') ? 'Teaching Progress' : 'Revision Progress';
+    }
+
+    async function authedSyllabusFetch(url, options = {}) {
+      if (window.SemesterAuth && typeof window.SemesterAuth.authFetch === 'function') {
+        return window.SemesterAuth.authFetch(url, options);
+      }
+      return fetch(url, options);
+    }
+
+    async function ensureSyllabusProgressLoaded(force = false) {
+      if (typeof fetch !== 'function' || !window.IS_AUTHENTICATED) return;
+      if (SYLLABUS_PROGRESS_LOADED && !force) return;
+      try {
+        const res = await authedSyllabusFetch('/api/library/syllabus-progress');
+        if (!res || !res.ok) return;
+        const data = await res.json();
+        if (data && data.progressBySubject && typeof data.progressBySubject === 'object') {
+          SYLLABUS_PROGRESS_MAP = new Map();
+          Object.entries(data.progressBySubject).forEach(([subjKey, list]) => {
+            setCompletedTopicSet(subjKey, list);
+          });
+          SYLLABUS_PROGRESS_LOADED = true;
+        }
+      } catch (_) {}
+    }
+
+    async function ensureSyllabusProgressForSubject(subjectKey) {
+      if (!subjectKey || typeof fetch !== 'function' || !window.IS_AUTHENTICATED) return;
+      try {
+        const res = await authedSyllabusFetch(`/api/library/syllabus-progress?subjectKey=${encodeURIComponent(subjectKey)}`);
+        if (!res || !res.ok) return;
+        const data = await res.json();
+        if (data && Array.isArray(data.completedTopics)) {
+          const prev = Array.from(getCompletedTopicSet(subjectKey)).sort();
+          const next = [...data.completedTopics].sort();
+          setCompletedTopicSet(subjectKey, data.completedTopics);
+          if (
+            ACTIVE_SYLLABUS_MODAL_STATE &&
+            ACTIVE_SYLLABUS_MODAL_STATE.subjectKey === subjectKey &&
+            JSON.stringify(prev) !== JSON.stringify(next)
+          ) {
+            renderLibrarySyllabusModal({ preserveScroll: true });
+          }
+        }
+      } catch (_) {}
+    }
+
+    async function persistSyllabusProgressUpdates(subjectKey, updates) {
+      if (!subjectKey || !Array.isArray(updates) || !updates.length) return;
+      if (typeof fetch !== 'function') return;
+
+      const prevSet = new Set(getCompletedTopicSet(subjectKey));
+      const nextSet = new Set(prevSet);
+      updates.forEach(u => {
+        if (u.completed) nextSet.add(u.topicKey);
+        else nextSet.delete(u.topicKey);
+      });
+      SYLLABUS_PROGRESS_MAP.set(subjectKey, nextSet);
+      renderLibrarySyllabusModal({ preserveScroll: true });
+
+      if (!window.IS_AUTHENTICATED) {
+        SYLLABUS_PROGRESS_MAP.set(subjectKey, prevSet);
+        renderLibrarySyllabusModal({ preserveScroll: true });
+        if (typeof showAuthModal === 'function') showAuthModal(true);
+        return;
+      }
+
+      try {
+        const res = await authedSyllabusFetch('/api/library/syllabus-progress', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subjectKey, updates })
+        });
+        if (!res.ok) {
+          throw new Error('Could not save topic progress');
+        }
+        const data = await res.json();
+        if (data && Array.isArray(data.completedTopics)) {
+          const prevStr = JSON.stringify(Array.from(nextSet).sort());
+          const serverStr = JSON.stringify([...data.completedTopics].sort());
+          setCompletedTopicSet(subjectKey, data.completedTopics);
+          if (prevStr !== serverStr && ACTIVE_SYLLABUS_MODAL_STATE && ACTIVE_SYLLABUS_MODAL_STATE.subjectKey === subjectKey) {
+            renderLibrarySyllabusModal({ preserveScroll: true });
+          }
+        }
+      } catch (err) {
+        SYLLABUS_PROGRESS_MAP.set(subjectKey, prevSet);
+        renderLibrarySyllabusModal({ preserveScroll: true });
+        if (typeof showToast === 'function') {
+          showToast((err && err.message) || 'Could not save topic progress', 'error');
+        }
+      }
+    }
+
+    function handleSyllabusTopicCheckboxChange(checkboxEl) {
+      if (!checkboxEl) return;
+      const subjectKey = checkboxEl.dataset.subjectKey || (ACTIVE_SYLLABUS_MODAL_STATE && ACTIVE_SYLLABUS_MODAL_STATE.subjectKey) || '';
+      const topicKey = checkboxEl.dataset.topicKey || '';
+      const unitNumber = Number(checkboxEl.dataset.unitNumber || 0);
+      const topicText = checkboxEl.dataset.topicText || '';
+      const completed = Boolean(checkboxEl.checked);
+      if (!subjectKey || !topicKey) return;
+      persistSyllabusProgressUpdates(subjectKey, [{ topicKey, unitNumber, topicText, completed }]);
+    }
+
+    function handleSyllabusUnitBulkToggle(btnEl) {
+      if (!btnEl) return;
+      const card = btnEl.closest('.syl-popup-section-card');
+      if (!card) return;
+      const subjectKey = btnEl.dataset.subjectKey || (ACTIVE_SYLLABUS_MODAL_STATE && ACTIVE_SYLLABUS_MODAL_STATE.subjectKey) || '';
+      const markAll = btnEl.dataset.markAll === '1';
+      const inputs = Array.from(card.querySelectorAll('.syl-topic-checkbox-input'));
+      const updates = inputs
+        .map(inp => ({
+          topicKey: inp.dataset.topicKey || '',
+          unitNumber: Number(inp.dataset.unitNumber || 0),
+          topicText: inp.dataset.topicText || '',
+          completed: markAll
+        }))
+        .filter(u => u.topicKey);
+      if (!subjectKey || !updates.length) return;
+      persistSyllabusProgressUpdates(subjectKey, updates);
+    }
+
+    function renderSyllabusProgressSummaryHtml(completedCount, totalCount) {
+      if (!totalCount) return '';
+      const pct = Math.round((completedCount / totalCount) * 100);
+      const roleLabel = getSyllabusProgressRoleLabel();
+      return `
+        <div class="syl-progress-summary">
+          <div class="syl-progress-summary-top">
+            <span class="syl-progress-summary-label">${escapeHtml(roleLabel)}</span>
+            <span class="syl-progress-summary-count">${completedCount} / ${totalCount} topics finished (${pct}%)</span>
+          </div>
+          <div class="syl-progress-bar-track" aria-hidden="true">
+            <div class="syl-progress-bar-fill" style="width:${pct}%"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSyllabusListCardHtml(label, items, options = {}) {
+      if (!Array.isArray(items) || !items.length) return '';
+      const selectable = Boolean(options && options.selectable && options.subjectKey);
+      const subjectKey = options.subjectKey || '';
+      const sectionSlug = options.sectionSlug || label;
+
+      if (!selectable) {
+        return `
+          <div class="syl-popup-section-card">
+            <div class="syl-popup-section-label">${escapeHtml(label)}</div>
+            <div class="syl-popup-topics" style="border-top:none; padding-top:0;">
+              ${items.map(item => `
+                <div class="syl-popup-topic-row">
+                  <span class="syl-popup-bullet">&bull;</span>
+                  <span>${escapeHtml(String(item || ''))}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      let doneCount = 0;
+      const rowsHtml = items.map((item, idx) => {
+        const cleanText = String(item || '').replace(/\r?\n/g, ' ').trim();
+        const topicKey = makeLabTopicKey(sectionSlug, idx);
+        const isDone = isSyllabusTopicCompleted(subjectKey, topicKey);
+        if (isDone) doneCount += 1;
+        return `
+          <label class="syl-popup-topic-item ${isDone ? 'completed' : ''}">
+            <input type="checkbox"
+                   class="syl-topic-checkbox-input"
+                   data-subject-key="${escapeHtml(subjectKey)}"
+                   data-unit-number="0"
+                   data-topic-key="${escapeHtml(topicKey)}"
+                   data-topic-text="${escapeHtml(cleanText)}"
+                   ${isDone ? 'checked' : ''}
+                   onchange="handleSyllabusTopicCheckboxChange(this)" />
+            <span class="syl-topic-check-box" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            </span>
+            <span class="syl-topic-label-text">${escapeHtml(cleanText)}</span>
+          </label>
+        `;
+      }).join('');
+
+      const allDone = doneCount === items.length;
+      return `
+        <div class="syl-popup-section-card">
+          <div class="syl-popup-section-head">
+            <div class="syl-popup-section-label">${escapeHtml(label)}</div>
+            <div class="syl-unit-head-right">
+              <span class="syl-unit-progress-pill ${allDone ? 'all-done' : ''}">${doneCount}/${items.length}</span>
+              <button type="button"
+                      class="syl-unit-mark-btn"
+                      data-subject-key="${escapeHtml(subjectKey)}"
+                      data-mark-all="${allDone ? '0' : '1'}"
+                      onclick="handleSyllabusUnitBulkToggle(this)">
+                ${allDone ? 'Clear' : 'Mark all'}
+              </button>
+            </div>
+          </div>
+          <div class="syl-popup-topics" style="border-top:none; padding-top:0;">
+            ${rowsHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSyllabusUnitCardHtml(unit, subjectKey = '') {
+      const topics = Array.isArray(unit.topics) ? unit.topics : [];
+      const unitNum = Number(unit.unitNumber) || 0;
+      const effectiveSubjectKey = subjectKey || (ACTIVE_SYLLABUS_MODAL_STATE && ACTIVE_SYLLABUS_MODAL_STATE.subjectKey) || 'SUBJECT';
+
+      let doneCount = 0;
+      const topicsHtml = topics.map((t, idx) => {
+        const topicText = String(t || '').replace(/\r?\n/g, ' ').trim();
+        const topicKey = makeSyllabusTopicKey(unitNum, idx);
+        const isDone = isSyllabusTopicCompleted(effectiveSubjectKey, topicKey);
+        if (isDone) doneCount += 1;
+        return `
+          <label class="syl-popup-topic-item ${isDone ? 'completed' : ''}">
+            <input type="checkbox"
+                   class="syl-topic-checkbox-input"
+                   data-subject-key="${escapeHtml(effectiveSubjectKey)}"
+                   data-unit-number="${escapeHtml(String(unitNum))}"
+                   data-topic-key="${escapeHtml(topicKey)}"
+                   data-topic-text="${escapeHtml(topicText)}"
+                   ${isDone ? 'checked' : ''}
+                   onchange="handleSyllabusTopicCheckboxChange(this)" />
+            <span class="syl-topic-check-box" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            </span>
+            <span class="syl-topic-label-text">${escapeHtml(topicText)}</span>
+          </label>
+        `;
+      }).join('');
+
+      const allDone = topics.length > 0 && doneCount === topics.length;
+      return `
+        <div class="syl-popup-section-card">
+          <div class="syl-popup-unit-head">
+            <span class="syl-popup-unit-badge">Unit ${escapeHtml(String(unit.unitNumber))}</span>
+            <span class="syl-popup-unit-title">${escapeHtml(unit.title || '')}</span>
+            <div class="syl-unit-head-right">
+              ${unit.hours ? `<span class="syl-popup-unit-hours">${escapeHtml(String(unit.hours))}</span>` : ''}
+              ${topics.length ? `
+                <span class="syl-unit-progress-pill ${allDone ? 'all-done' : ''}">${doneCount}/${topics.length}</span>
+                <button type="button"
+                        class="syl-unit-mark-btn"
+                        data-subject-key="${escapeHtml(effectiveSubjectKey)}"
+                        data-unit-number="${escapeHtml(String(unitNum))}"
+                        data-mark-all="${allDone ? '0' : '1'}"
+                        onclick="handleSyllabusUnitBulkToggle(this)">
+                  ${allDone ? 'Clear' : 'Mark all'}
+                </button>
+              ` : ''}
+            </div>
+          </div>
+          ${topics.length ? `
+            <div class="syl-popup-topics">
+              ${topicsHtml}
+            </div>
+          ` : `<p class="syl-popup-paragraph">No itemized topics listed for this unit.</p>`}
+        </div>
+      `;
+    }
+
+    function countCompletedInUnits(units, subjectKey) {
+      let total = 0;
+      let done = 0;
+      (units || []).forEach(u => {
+        const topics = Array.isArray(u.topics) ? u.topics : [];
+        const unitNum = Number(u.unitNumber) || 0;
+        topics.forEach((_, idx) => {
+          total += 1;
+          if (isSyllabusTopicCompleted(subjectKey, makeSyllabusTopicKey(unitNum, idx))) {
+            done += 1;
+          }
+        });
+      });
+      return { done, total };
+    }
+
+    function countCompletedInLabSections(appCourse, subjectKey) {
+      let total = 0;
+      let done = 0;
+      const sections = [
+        { slug: 'laboratory-work', items: appCourse?.laboratoryWork },
+        { slug: 'practical-exercises', items: appCourse?.practicalQuestions }
+      ];
+      sections.forEach(sec => {
+        if (Array.isArray(sec.items)) {
+          sec.items.forEach((_, idx) => {
+            total += 1;
+            if (isSyllabusTopicCompleted(subjectKey, makeLabTopicKey(sec.slug, idx))) {
+              done += 1;
+            }
+          });
+        }
+      });
+      return { done, total };
+    }
+
+    function renderLibrarySyllabusModal(opts = {}) {
+      const overlay = document.getElementById('syllabusPopupOverlay');
+      const metaRow = document.getElementById('syllabusPopupMetaRow');
+      const titleEl = document.getElementById('syllabusPopupTitle');
+      const fullBtn = document.getElementById('syllabusPopupFullBtn');
+      const bodyEl = document.getElementById('syllabusPopupBody');
+      if (!overlay || !metaRow || !titleEl || !fullBtn || !bodyEl || !ACTIVE_SYLLABUS_MODAL_STATE) return;
+
+      const prevScrollTop = opts.preserveScroll ? bodyEl.scrollTop : 0;
+      const { course, filterUnitNum, chapterTitle, viewMode } = ACTIVE_SYLLABUS_MODAL_STATE;
+      const appCourse = findAppCourseForLibrary(course);
+      const subjectKey = ACTIVE_SYLLABUS_MODAL_STATE.subjectKey || getCanonicalSyllabusSubjectKey(course, appCourse);
+      ACTIVE_SYLLABUS_MODAL_STATE.subjectKey = subjectKey;
+      const displayCode = (appCourse && appCourse.code) || (course && course.code) || 'COURSE';
+      const isChapterMode = filterUnitNum !== null && filterUnitNum !== undefined && String(filterUnitNum).trim() !== '' && Number.isFinite(Number(filterUnitNum));
+      const isLabMode = !isChapterMode && viewMode === 'lab';
+
+      fullBtn.style.display = (isChapterMode || isLabMode) ? 'inline-flex' : 'none';
+
+      if (appCourse) {
+        const rawAppCredit = String(appCourse.creditDisplay || appCourse.credit || '').trim();
+        const creditText = rawAppCredit
+          ? (/credit/i.test(rawAppCredit) ? rawAppCredit : `${rawAppCredit} Credits`)
+          : '';
+        const rawHours = String(appCourse.totalHours || '').trim();
+        const hoursText = rawHours
+          ? (/(?:hrs?|hours?)/i.test(rawHours) ? rawHours : `${rawHours} Hrs`)
+          : '';
+
+        if (isChapterMode) {
+          const targetUnitNum = Number(filterUnitNum);
+          const matchedUnit = (appCourse.units || []).find(u => Number(u.unitNumber) === targetUnitNum);
+          metaRow.innerHTML = `
+            <span class="syl-popup-code-badge">${escapeHtml(displayCode)}</span>
+            <span class="syl-popup-meta-text">Unit ${escapeHtml(String(targetUnitNum))} &middot; ${escapeHtml(appCourse.title)}</span>
+          `;
+          titleEl.textContent = matchedUnit
+            ? `Unit ${matchedUnit.unitNumber}: ${matchedUnit.title}`
+            : (chapterTitle || `Unit ${targetUnitNum}`);
+          if (matchedUnit) {
+            const counts = countCompletedInUnits([matchedUnit], subjectKey);
+            bodyEl.innerHTML = `${renderSyllabusProgressSummaryHtml(counts.done, counts.total)}${renderSyllabusUnitCardHtml(matchedUnit, subjectKey)}`;
+          } else {
+            bodyEl.innerHTML = `<div class="syl-popup-section-card"><p class="syl-popup-paragraph">Unit ${escapeHtml(String(targetUnitNum))} syllabus details were not found for ${escapeHtml(appCourse.title)}.</p></div>`;
+          }
+        } else if (isLabMode) {
+          metaRow.innerHTML = `
+            <span class="syl-popup-code-badge">${escapeHtml(displayCode)}</span>
+            <span class="syl-popup-meta-text">Practical &amp; Lab Syllabus &middot; ${escapeHtml(appCourse.title)}</span>
+          `;
+          titleEl.textContent = chapterTitle || 'Laboratory Work';
+          const labCounts = countCompletedInLabSections(appCourse, subjectKey);
+          const labSections = [
+            renderSyllabusListCardHtml('Laboratory Work', appCourse.laboratoryWork, { selectable: true, subjectKey, sectionSlug: 'laboratory-work' }),
+            renderSyllabusListCardHtml('Practical Exercises', appCourse.practicalQuestions, { selectable: true, subjectKey, sectionSlug: 'practical-exercises' }),
+            renderSyllabusListCardHtml('Project Guidelines', appCourse.projectGuidelines)
+          ].filter(Boolean).join('');
+          bodyEl.innerHTML = labSections
+            ? `${renderSyllabusProgressSummaryHtml(labCounts.done, labCounts.total)}${labSections}`
+            : `<div class="syl-popup-section-card"><p class="syl-popup-paragraph">No separate lab guidelines listed for this course.</p></div>`;
+        } else {
+          const metaParts = [
+            creditText,
+            appCourse.nature || '',
+            hoursText
+          ].filter(Boolean);
+          metaRow.innerHTML = `
+            <span class="syl-popup-code-badge">${escapeHtml(displayCode)}</span>
+            ${metaParts.length ? `<span class="syl-popup-meta-text">${escapeHtml(metaParts.join(' · '))}</span>` : ''}
+          `;
+          titleEl.textContent = appCourse.title;
+
+          const unitCounts = countCompletedInUnits(appCourse.units || [], subjectKey);
+          const labCounts = countCompletedInLabSections(appCourse, subjectKey);
+          const sections = [];
+          const summaryHtml = renderSyllabusProgressSummaryHtml(unitCounts.done + labCounts.done, unitCounts.total + labCounts.total);
+          if (summaryHtml) sections.push(summaryHtml);
+
+          if (appCourse.description) {
+            sections.push(`
+              <div class="syl-popup-section-card">
+                <div class="syl-popup-section-label">Course Description</div>
+                <p class="syl-popup-paragraph">${escapeHtml(appCourse.description)}</p>
+              </div>
+            `);
+          }
+          if (Array.isArray(appCourse.objectives) && appCourse.objectives.length) {
+            sections.push(renderSyllabusListCardHtml('Course Objectives', appCourse.objectives));
+          } else if (appCourse.objectives) {
+            sections.push(`
+              <div class="syl-popup-section-card">
+                <div class="syl-popup-section-label">Course Objectives</div>
+                <p class="syl-popup-paragraph">${escapeHtml(String(appCourse.objectives))}</p>
+              </div>
+            `);
+          }
+          if (Array.isArray(appCourse.outcomes) && appCourse.outcomes.length) {
+            sections.push(renderSyllabusListCardHtml('Course Outcomes', appCourse.outcomes));
+          } else if (appCourse.outcomes) {
+            sections.push(`
+              <div class="syl-popup-section-card">
+                <div class="syl-popup-section-label">Course Outcomes</div>
+                <p class="syl-popup-paragraph">${escapeHtml(String(appCourse.outcomes))}</p>
+              </div>
+            `);
+          }
+
+          (appCourse.units || []).forEach(u => {
+            sections.push(renderSyllabusUnitCardHtml(u, subjectKey));
+          });
+
+          if (Array.isArray(appCourse.laboratoryWork) && appCourse.laboratoryWork.length) {
+            sections.push(renderSyllabusListCardHtml('Laboratory Work', appCourse.laboratoryWork, { selectable: true, subjectKey, sectionSlug: 'laboratory-work' }));
+          }
+          if (Array.isArray(appCourse.practicalQuestions) && appCourse.practicalQuestions.length) {
+            sections.push(renderSyllabusListCardHtml('Practical Exercises', appCourse.practicalQuestions, { selectable: true, subjectKey, sectionSlug: 'practical-exercises' }));
+          }
+          if (Array.isArray(appCourse.projectGuidelines) && appCourse.projectGuidelines.length) {
+            sections.push(renderSyllabusListCardHtml('Project Guidelines', appCourse.projectGuidelines));
+          }
+
+          const textbooks = Array.isArray(appCourse.textbooks) ? appCourse.textbooks.filter(Boolean) : [];
+          const tbSet = new Set(textbooks.map(t => String(t).trim().toLowerCase()));
+          const references = (Array.isArray(appCourse.references) ? appCourse.references : [])
+            .filter(r => r && !tbSet.has(String(r).trim().toLowerCase()));
+          if (textbooks.length) {
+            sections.push(renderSyllabusListCardHtml('Textbooks', textbooks));
+          }
+          if (references.length) {
+            sections.push(renderSyllabusListCardHtml('References', references));
+          }
+
+          bodyEl.innerHTML = sections.join('') || `<div class="syl-popup-section-card"><p class="syl-popup-paragraph">Syllabus details are not available for this subject.</p></div>`;
+        }
+      } else {
+        const legacyUnits = course && course.contents && window.SyllabusHelper
+          ? window.SyllabusHelper.parseCourseUnits(course.contents)
+          : [];
+        const targetUnits = isChapterMode
+          ? legacyUnits.filter(u => Number(u.num) === Number(filterUnitNum))
+          : legacyUnits;
+
+        metaRow.innerHTML = `
+          <span class="syl-popup-code-badge">${escapeHtml(displayCode)}</span>
+          <span class="syl-popup-meta-text">${escapeHtml(isChapterMode ? `Unit ${filterUnitNum}` : 'Curriculum Overview')}</span>
+        `;
+        titleEl.textContent = isChapterMode ? (chapterTitle || `Unit ${filterUnitNum}`) : ((course && course.title) || 'Syllabus');
+
+        const mappedUnits = targetUnits.map(u => ({
+          unitNumber: u.num,
+          title: u.title,
+          hours: u.hrs,
+          topics: u.topics || []
+        }));
+        const counts = countCompletedInUnits(mappedUnits, subjectKey);
+        bodyEl.innerHTML = mappedUnits.length
+          ? `${renderSyllabusProgressSummaryHtml(counts.done, counts.total)}${mappedUnits.map(u => renderSyllabusUnitCardHtml(u, subjectKey)).join('')}`
+          : `<div class="syl-popup-section-card"><p class="syl-popup-paragraph">Syllabus details are not available for this subject.</p></div>`;
+      }
+
+      bodyEl.scrollTop = opts.preserveScroll ? prevScrollTop : 0;
+      overlay.classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    async function openLibrarySyllabusModal(courseOrTitle, filterUnitNum = null, chapterTitle = '', viewMode = 'standard') {
+      await ensureAppSyllabusData();
+      const targetCourse = getCourseLookupTarget(courseOrTitle);
+      if (!targetCourse) return;
+      const appCourse = findAppCourseForLibrary(targetCourse);
+      const subjectKey = getCanonicalSyllabusSubjectKey(targetCourse, appCourse);
+      ACTIVE_SYLLABUS_MODAL_STATE = {
+        course: targetCourse,
+        subjectKey,
+        filterUnitNum: (filterUnitNum !== undefined && filterUnitNum !== null && String(filterUnitNum).trim() !== '') ? Number(filterUnitNum) : null,
+        chapterTitle: chapterTitle || '',
+        viewMode: viewMode || 'standard'
+      };
+      renderLibrarySyllabusModal();
+      ensureSyllabusProgressForSubject(subjectKey);
+    }
+
+    function openDrawerSubjectSyllabus(event) {
+      if (event) event.stopPropagation();
+      if (!CURRENT_DRAWER_COURSE) return;
+      openLibrarySyllabusModal(CURRENT_DRAWER_COURSE, null, '', 'standard');
+    }
+
+    function openDrawerChapterSyllabus(unitNum, chapterTitle, event) {
+      if (event) event.stopPropagation();
+      if (!CURRENT_DRAWER_COURSE) return;
+      openLibrarySyllabusModal(CURRENT_DRAWER_COURSE, unitNum, chapterTitle, 'standard');
+    }
+
+    function openDrawerLabSyllabus(labTitle, event) {
+      if (event) event.stopPropagation();
+      if (!CURRENT_DRAWER_COURSE) return;
+      openLibrarySyllabusModal(CURRENT_DRAWER_COURSE, null, labTitle || 'Laboratory Work', 'lab');
+    }
+
+    function openCourseSyllabusByTitle(courseTitle, courseCode, event) {
+      if (event) event.stopPropagation();
+      const course = getCourseLookupTarget(courseTitle, courseCode);
+      if (course) openLibrarySyllabusModal(course, null, '', 'standard');
+    }
+
+    function openSearchChapterSyllabus(courseTitle, courseCode, unitNum, chapterTitle, event) {
+      if (event) event.stopPropagation();
+      const course = getCourseLookupTarget(courseTitle, courseCode);
+      if (course) openLibrarySyllabusModal(course, unitNum, chapterTitle, 'standard');
+    }
+
+    function switchSyllabusPopupToFullSubject() {
+      if (!ACTIVE_SYLLABUS_MODAL_STATE) return;
+      ACTIVE_SYLLABUS_MODAL_STATE.filterUnitNum = null;
+      ACTIVE_SYLLABUS_MODAL_STATE.viewMode = 'standard';
+      renderLibrarySyllabusModal();
+    }
+
+    function closeLibrarySyllabusModal() {
+      const overlay = document.getElementById('syllabusPopupOverlay');
+      if (overlay) overlay.classList.remove('open');
+      ACTIVE_SYLLABUS_MODAL_STATE = null;
+      const drawerOverlay = document.getElementById('drawerOverlay');
+      if (!drawerOverlay || !drawerOverlay.classList.contains('open')) {
+        document.body.style.overflow = '';
+      }
+    }
+
     async function init() {
       const container = document.getElementById('mainContentContainer');
       const switcher = document.getElementById('semSwitcher');
@@ -3835,8 +5358,11 @@
           syncCustomCourses();
           renderView();
         };
-        const [sData, statsRes, filesRes, academicCtx] = await Promise.all([
+        const [sData, appSData, statsRes, filesRes, academicCtx] = await Promise.all([
           window.SyllabusHelper.loadSyllabusData(() => { SEMESTER_LIST = window.SyllabusHelper.getFormattedSemesters(SYLLABUS_DATA); onBgLibraryUpdate(); }),
+          window.SyllabusHelper.loadAppSyllabusData
+            ? window.SyllabusHelper.loadAppSyllabusData((nextAppData) => { APP_SYLLABUS_DATA = nextAppData; onBgLibraryUpdate(); })
+            : Promise.resolve(null),
           safeFetchJson('/api/library/stats', [], { onUpdate: (d) => { FILE_STATS = d || []; onBgLibraryUpdate(); } }),
           safeFetchJson('/api/files', [], { onUpdate: (d) => { ALL_FILES = d || []; onBgLibraryUpdate(); } }),
           window.AcademicContext ? window.AcademicContext.getAcademicContext() : null
@@ -3877,12 +5403,15 @@
           return;
         }
 
+        window.IS_AUTHENTICATED = true;
         if (searchPill) searchPill.style.display = 'flex';
 
         SYLLABUS_DATA = sData;
+        APP_SYLLABUS_DATA = appSData;
         SEMESTER_LIST = window.SyllabusHelper.getFormattedSemesters(sData);
         FILE_STATS = statsRes || [];
         ALL_FILES = filesRes || [];
+        ensureSyllabusProgressLoaded();
 
         if (window.AcademicContext) {
           window.AcademicContext.renderBadge('#academicContextBadge');
@@ -4065,10 +5594,25 @@
 
     let CURRENT_PREVIEW_FILE = null;
 
+    function canManageLibrarySubject(subjectTitle, subjectCode = '') {
+      const ctx = window.ACADEMIC_CONTEXT;
+      if (!ctx) return false;
+      if (ctx.role === 'admin' || ctx.canManageCohorts) return true;
+      if (ctx.role === 'teacher' && Array.isArray(ctx.assignedSubjects)) {
+        const cTitle = String(subjectTitle || '').trim().toLowerCase();
+        const cCode = String(subjectCode || '').trim().toLowerCase();
+        return ctx.assignedSubjects.some(s => {
+          const sName = String(s.name || s.title || '').trim().toLowerCase();
+          const sCode = String(s.code || s.id || '').trim().toLowerCase();
+          return (cTitle && sName === cTitle) || (cCode && sCode === cCode) || (cTitle && sCode && sCode === cTitle);
+        });
+      }
+      return false;
+    }
+
     function renderFileActions(f, isSearchResult = false, canManageCourse = false) {
       const fileBadge = getFileBadge(f.originalName || f.title);
-      const canModify = Boolean(f.canDelete || canManageCourse);
-      const isTeacher = Boolean(window.ACADEMIC_CONTEXT && window.ACADEMIC_CONTEXT.role === 'teacher');
+      const canModify = Boolean(f.canDelete || canManageCourse || canManageLibrarySubject(f.subject, f.subjectCode));
       const viewClickFn = isSearchResult
         ? `openFileFromSearchResult(${f.id}, '${escapeJs(f.subject || '')}', event)`
         : `openInlineFilePreview(${f.id}, event)`;
@@ -4085,21 +5629,105 @@
             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
             <span>View</span>
           </button>
-          ${!isTeacher ? `
-            <a href="/api/files/${f.id}/download" class="btn-file-action btn-file-get" download="${escapeHtml(f.originalName || 'file')}" onclick="return requireLoginForFile(event, ${f.id}, 'download')" title="Download file">Get</a>
-          ` : ''}
           ${canModify ? `
-            <button type="button" class="btn-file-action btn-file-view btn-file-rename" onclick="editLibraryFilePrompt(${f.id}, event)" title="Rename this note">
-              <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-              <span>Rename</span>
-            </button>
-            <button type="button" class="btn-file-action btn-file-delete" onclick="deleteLibraryFile(${f.id}, event)" title="Delete this note">
-              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-            </button>
+            <div class="file-menu-wrap" onclick="event.stopPropagation();">
+              <button type="button" class="file-menu-trigger" onclick="toggleFileMenu(event, this)" title="More file options" aria-label="More file options" aria-haspopup="menu" aria-expanded="false">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+                  <circle cx="5" cy="12" r="1.8" />
+                  <circle cx="12" cy="12" r="1.8" />
+                  <circle cx="19" cy="12" r="1.8" />
+                </svg>
+              </button>
+              <div class="file-dropdown-menu" role="menu">
+                <button type="button" class="file-dropdown-item" role="menuitem" onclick="openLibraryFileNewTab(${f.id}, event)">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                  <span>Open in New Tab</span>
+                </button>
+                <button type="button" class="file-dropdown-item" role="menuitem" onclick="closeAllFileMenus(); editLibraryFilePrompt(${f.id}, event)">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                  <span>Rename</span>
+                </button>
+                <div class="file-dropdown-divider"></div>
+                <button type="button" class="file-dropdown-item danger" role="menuitem" onclick="closeAllFileMenus(); deleteLibraryFile(${f.id}, event)">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                  <span>Delete</span>
+                </button>
+              </div>
+            </div>
           ` : ''}
         </div>
       `;
     }
+
+    window.closeAllFileMenus = function () {
+      document.querySelectorAll('.file-menu-wrap.open').forEach(el => {
+        el.classList.remove('open');
+        const btn = el.querySelector('.file-menu-trigger');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+      });
+      document.querySelectorAll('.clean-file-item.menu-open').forEach(el => el.classList.remove('menu-open'));
+      document.querySelectorAll('.clean-unit-row.file-menu-open').forEach(el => el.classList.remove('file-menu-open'));
+    };
+
+    window.toggleFileMenu = function (event, triggerBtn) {
+      if (event) {
+        event.stopPropagation();
+        event.preventDefault();
+      }
+      const wrap = triggerBtn.closest('.file-menu-wrap');
+      if (!wrap) return;
+      const fileRow = wrap.closest('.clean-file-item');
+      const unitRow = wrap.closest('.clean-unit-row');
+      const menuEl = wrap.querySelector('.file-dropdown-menu');
+      const wasOpen = wrap.classList.contains('open');
+
+      document.querySelectorAll('.chapter-menu-wrap.open').forEach(el => el.classList.remove('open'));
+      document.querySelectorAll('.clean-unit-row.menu-open').forEach(el => el.classList.remove('menu-open'));
+      closeAllFileMenus();
+
+      if (!wasOpen) {
+        wrap.classList.add('open');
+        triggerBtn.setAttribute('aria-expanded', 'true');
+        if (fileRow) fileRow.classList.add('menu-open');
+        if (unitRow) {
+          unitRow.classList.add('menu-open');
+          unitRow.classList.add('file-menu-open');
+        }
+        if (menuEl) {
+          menuEl.classList.remove('open-upward');
+          const scrollParent = document.getElementById('drawerBody');
+          const triggerRect = triggerBtn.getBoundingClientRect();
+          const containerBottom = scrollParent && scrollParent.contains(triggerBtn)
+            ? scrollParent.getBoundingClientRect().bottom
+            : window.innerHeight;
+          const containerTop = scrollParent && scrollParent.contains(triggerBtn)
+            ? scrollParent.getBoundingClientRect().top
+            : 0;
+          if (containerBottom - triggerRect.bottom < 165 && triggerRect.top - containerTop > 165) {
+            menuEl.classList.add('open-upward');
+          }
+        }
+      }
+    };
+
+    window.openLibraryFileNewTab = function (fileId, event) {
+      if (event) {
+        event.stopPropagation();
+        event.preventDefault();
+      }
+      closeAllFileMenus();
+      if (!window.IS_AUTHENTICATED) {
+        if (typeof requireLoginForFile === 'function') {
+          requireLoginForFile(event, fileId, 'view');
+        }
+        return;
+      }
+      const rawUrl = `/api/files/${fileId}/view`;
+      const finalUrl = window.SemesterAuth && typeof window.SemesterAuth.attachAuthTokenToUrl === 'function'
+        ? window.SemesterAuth.attachAuthTokenToUrl(rawUrl)
+        : rawUrl;
+      window.open(finalUrl, '_blank', 'noopener');
+    };
 
     // =========================================================================
     // IN-PAGE SPLIT VIEWER & DOCUMENT READER CONTROLS
@@ -4697,8 +6325,9 @@
       const matchChapters = [];
       const seenChapters = new Set();
       scopedSearchCourses.forEach(c => {
-        if (c.contents) {
-          const units = window.SyllabusHelper.parseCourseUnits(c.contents);
+        const units = getPreferredCourseUnits(c);
+        if (units.length) {
+          const appMatch = findAppCourseForLibrary(c);
           units.forEach(u => {
             const uTitleMatch = u.title.toLowerCase().includes(q);
             const uTopicsMatch = u.topics && u.topics.some(t => t.toLowerCase().includes(q));
@@ -4709,10 +6338,13 @@
                 matchChapters.push({
                   courseTitle: c.title,
                   courseCode: c.code,
+                  rawSemester: c.rawSemester,
                   semLabel: SEM_MAP[c.rawSemester] || c.rawSemester,
                   unitNum: u.num,
                   unitTitle: u.title,
-                  hrs: u.hrs
+                  hrs: u.hrs,
+                  isCustom: Boolean(c.isCustom),
+                  hasAppSyllabus: Boolean(appMatch)
                 });
               }
             }
@@ -4723,17 +6355,23 @@
       // Also match any custom chapters from uploaded files
       (ALL_FILES || []).forEach(f => {
         if (f.chapter && f.chapter.toLowerCase().includes(q) && f.subject) {
-          const course = scopedSearchCourses.find(c => c.title.toLowerCase() === f.subject.toLowerCase()) || { code: 'COURSE', rawSemester: f.semester || ACTIVE_SEM };
+          const course = scopedSearchCourses.find(c => c.title.toLowerCase() === f.subject.toLowerCase()) || { title: f.subject, code: 'COURSE', rawSemester: f.semester || ACTIVE_SEM, isCustom: true };
           const key = `${f.subject}::${f.chapter}`;
           if (!seenChapters.has(key)) {
             seenChapters.add(key);
+            const appMatch = findAppCourseForLibrary(course);
+            const parsedNum = parseUnitNumberFromLabel(f.chapter);
+            const validAppUnit = (appMatch && parsedNum && (appMatch.units || []).some(u => Number(u.unitNumber) === parsedNum)) ? String(parsedNum) : null;
             matchChapters.push({
               courseTitle: f.subject,
               courseCode: course.code || 'COURSE',
+              rawSemester: course.rawSemester || f.semester || ACTIVE_SEM,
               semLabel: SEM_MAP[course.rawSemester] || course.rawSemester || 'Semester',
-              unitNum: null,
+              unitNum: validAppUnit,
               unitTitle: f.chapter,
-              hrs: ''
+              hrs: '',
+              isCustom: Boolean(course.isCustom),
+              hasAppSyllabus: Boolean(appMatch)
             });
           }
         }
@@ -4784,7 +6422,7 @@
                       </p>
                     </div>
                   </div>
-                  ${renderFileActions(f, true)}
+                  ${renderFileActions(f, true, canManageLibrarySubject(f.subject, f.subjectCode))}
                 </div>
               `).join('')}
             </div>
@@ -4812,7 +6450,10 @@
                       ${ch.unitNum ? `Unit ${ch.unitNum}: ` : ''}${escapeHtml(ch.unitTitle)} ${ch.hrs ? `<span style="font-size:12px; font-weight:500; color:var(--text-muted);">(${escapeHtml(ch.hrs)})</span>` : ''}
                     </p>
                   </div>
-                  <span class="open-label" style="font-size:12.5px; font-weight:700; color:var(--accent); white-space:nowrap;">Open Unit &rarr;</span>
+                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex-shrink:0;">
+                    ${renderSearchChapterSyllabusBtnHtml(ch)}
+                    <span class="open-label" style="font-size:12.5px; font-weight:700; color:var(--accent); white-space:nowrap;">Open Unit &rarr;</span>
+                  </div>
                 </div>
               `).join('')}
             </div>
@@ -4865,8 +6506,10 @@
     }
 
     function renderCourseCard(c) {
-      const units = c.contents ? window.SyllabusHelper.parseCourseUnits(c.contents) : [];
+      const units = getPreferredCourseUnits(c);
       const semLabel = SEM_MAP[c.rawSemester] || c.rawSemester;
+      const appCourse = findAppCourseForLibrary(c);
+      const showCardSyllabusBtn = Boolean(appCourse || (!c.isCustom && units.length > 0));
 
       return `
         <div class="course-card-minimal" onclick="openDrawer('${escapeJs(c.title)}')">
@@ -4878,7 +6521,15 @@
           </div>
           <div class="course-card-foot">
             <span>${units.length ? `${units.length} Units` : 'Course'} &middot; ${semLabel}</span>
-            <span class="open-label">Explore &rarr;</span>
+            <div style="display:flex; align-items:center; gap:8px;">
+              ${showCardSyllabusBtn ? `
+                <button type="button" class="view-syllabus-pill-btn card-syllabus-btn" onclick="openCourseSyllabusByTitle('${escapeJs(c.originalTitle || c.title)}', '${escapeJs(c.code || '')}', event)" title="View full syllabus for ${escapeHtml(c.title)}">
+                  ${renderSyllabusBookIconSvg(11)}
+                  <span>View Syllabus</span>
+                </button>
+              ` : ''}
+              <span class="open-label">Explore &rarr;</span>
+            </div>
           </div>
         </div>
       `;
@@ -4908,9 +6559,20 @@
       }
     });
 
-    // Escape key closes preview first, then drawer
+    // Escape key closes syllabus modal/menus first, then preview, then drawer
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        const sylOverlay = document.getElementById('syllabusPopupOverlay');
+        if (sylOverlay && sylOverlay.classList.contains('open')) {
+          closeLibrarySyllabusModal();
+          return;
+        }
+        if (document.querySelector('.file-menu-wrap.open') || document.querySelector('.chapter-menu-wrap.open')) {
+          document.querySelectorAll('.chapter-menu-wrap.open').forEach(el => el.classList.remove('open'));
+          document.querySelectorAll('.clean-unit-row.menu-open').forEach(el => el.classList.remove('menu-open'));
+          closeAllFileMenus();
+          return;
+        }
         const workspace = document.getElementById('drawerWorkspace');
         if (workspace && workspace.classList.contains('fullscreen-preview')) {
           togglePreviewFullscreen();
@@ -5095,6 +6757,7 @@
       const unitRow = wrap.closest('.clean-unit-row');
       const menuEl = wrap.querySelector('.chapter-dropdown-menu');
       const wasOpen = wrap.classList.contains('open');
+      if (typeof closeAllFileMenus === 'function') closeAllFileMenus();
       document.querySelectorAll('.chapter-menu-wrap.open').forEach(el => el.classList.remove('open'));
       document.querySelectorAll('.clean-unit-row.menu-open').forEach(el => el.classList.remove('menu-open'));
       if (!wasOpen) {
@@ -5115,9 +6778,10 @@
     };
 
     document.addEventListener('click', (e) => {
-      if (!e.target.closest('.chapter-menu-wrap')) {
+      if (!e.target.closest('.chapter-menu-wrap') && !e.target.closest('.file-menu-wrap')) {
         document.querySelectorAll('.chapter-menu-wrap.open').forEach(el => el.classList.remove('open'));
         document.querySelectorAll('.clean-unit-row.menu-open').forEach(el => el.classList.remove('menu-open'));
+        if (typeof closeAllFileMenus === 'function') closeAllFileMenus();
       }
     });
 
@@ -5218,7 +6882,9 @@
       const semLabel = SEM_MAP[course.rawSemester] || course.semester || course.rawSemester;
 
       document.getElementById('dCourseCode').textContent = course.code || 'COURSE';
-      document.getElementById('dCourseMeta').textContent = `${semLabel} · ${course.credit || '—'} Credits`;
+      const rawCredit = String(course.credit || '').trim();
+      const metaCredit = rawCredit ? (/credit/i.test(rawCredit) ? rawCredit : `${rawCredit} Credits`) : '— Credits';
+      document.getElementById('dCourseMeta').textContent = `${semLabel} · ${metaCredit}`;
       const dCourseTitleEl = document.getElementById('dCourseTitle');
       if (dCourseTitleEl) {
         dCourseTitleEl.textContent = course.title;
@@ -5267,6 +6933,15 @@
         dUploadBtn.onclick = () => openDirectUploadModal(course.title, course.rawSemester);
       }
 
+      const dViewSyllabusBtn = document.getElementById('dViewSyllabusBtn');
+      const syncDrawerSyllabusBtn = () => {
+        if (!dViewSyllabusBtn) return;
+        const appMatch = findAppCourseForLibrary(course);
+        const canView = Boolean(appMatch || (!course.isCustom && course.contents));
+        dViewSyllabusBtn.style.display = canView ? 'inline-flex' : 'none';
+      };
+      syncDrawerSyllabusBtn();
+
       const dAddChapterFooter = document.getElementById('dAddChapterFooter');
       if (dAddChapterFooter) {
         dAddChapterFooter.style.display = canManageThisCourse ? 'flex' : 'none';
@@ -5287,11 +6962,13 @@
       `;
       overlay.classList.add('open');
 
-      const units = course.contents ? window.SyllabusHelper.parseCourseUnits(course.contents) : [];
       const [files, customChapRes] = await Promise.all([
         safeFetchJson(`/api/library/files?subject=${encodeURIComponent(course.title)}`, []),
-        safeFetchJson(`/api/library/custom-chapters?subject=${encodeURIComponent(course.title)}&code=${encodeURIComponent(course.code || '')}`, { chapters: [], overrides: [] })
+        safeFetchJson(`/api/library/custom-chapters?subject=${encodeURIComponent(course.title)}&code=${encodeURIComponent(course.code || '')}`, { chapters: [], overrides: [] }),
+        ensureAppSyllabusData()
       ]);
+      syncDrawerSyllabusBtn();
+      const units = getPreferredCourseUnits(course);
       CURRENT_DRAWER_FILES = (files || []).map(f => ({
         ...f,
         canDelete: Boolean(f.canDelete || canManageThisCourse)
@@ -5390,8 +7067,9 @@
         html += `
           <div class="clean-unit-row ${isOpen ? 'open' : ''}" data-unit-chapter="${escapeHtml(displayUnitLabel)}" data-original-chapter="${escapeHtml(originalUnitLabel)}">
             <div class="clean-unit-head" onclick="this.parentElement.classList.toggle('open')">
-              <span>${escapeHtml(displayUnitLabel)}</span>
-              <div style="display:flex; align-items:center; gap:8px;">
+              <span class="clean-unit-head-title">${escapeHtml(displayUnitLabel)}</span>
+              <div class="clean-unit-head-actions">
+                ${renderViewSyllabusChapterBtnHtml(course, u.num, displayUnitLabel)}
                 ${canManageThisCourse ? renderChapterThreeDotMenuHtml(course.title, course.code, displayUnitLabel, originalUnitLabel, uFiles.map(f => f.id)) : ''}
               </div>
             </div>
@@ -5463,8 +7141,9 @@
         html += `
           <div class="clean-unit-row ${isOpen ? 'open' : ''}" data-unit-chapter="${escapeHtml(chapName)}" data-original-chapter="${escapeHtml(chapName)}">
             <div class="clean-unit-head" onclick="this.parentElement.classList.toggle('open')">
-              <span>${escapeHtml(chapName)}</span>
-              <div style="display:flex; align-items:center; gap:8px;">
+              <span class="clean-unit-head-title">${escapeHtml(chapName)}</span>
+              <div class="clean-unit-head-actions">
+                ${renderViewSyllabusChapterBtnHtml(course, null, chapName)}
                 ${canManageThisCourse ? renderChapterThreeDotMenuHtml(course.title, course.code, chapName, chapName, cFiles.map(f => f.id)) : ''}
               </div>
             </div>
@@ -5498,8 +7177,9 @@
         html += `
           <div class="clean-unit-row open" data-unit-chapter="${escapeHtml(labDisplayLabel)}" data-original-chapter="${escapeHtml(labOrigKey)}">
             <div class="clean-unit-head" onclick="this.parentElement.classList.toggle('open')">
-              <span>${escapeHtml(labDisplayLabel)}</span>
-              <div style="display:flex; align-items:center; gap:8px;">
+              <span class="clean-unit-head-title">${escapeHtml(labDisplayLabel)}</span>
+              <div class="clean-unit-head-actions">
+                ${renderViewSyllabusLabBtnHtml(course, labDisplayLabel)}
                 ${canManageThisCourse ? renderChapterThreeDotMenuHtml(course.title, course.code, labDisplayLabel, labOrigKey, labFiles.map(f => f.id)) : ''}
               </div>
             </div>
@@ -6573,8 +8253,8 @@
           return;
         }
 
-        const course = window.SyllabusHelper.findCourse(SYLLABUS_DATA, val) || (ALL_COURSES || []).find(c => (c.title || '').toLowerCase() === val.toLowerCase());
-        const units = course && course.contents ? window.SyllabusHelper.parseCourseUnits(course.contents) : [];
+        const course = (ALL_COURSES || []).find(c => (c.title || '').toLowerCase() === val.toLowerCase()) || window.SyllabusHelper.findCourse(SYLLABUS_DATA, val);
+        const units = course ? getPreferredCourseUnits(course) : [];
 
         // Find existing custom chapters for this subject
         const existingChapters = new Set();

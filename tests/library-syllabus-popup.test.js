@@ -356,7 +356,10 @@ test('library.html syllabus popup modal renders exact app Subject/Chapter views,
   assert.equal(elements.syllabusPopupTitle.textContent, 'Computer Programming, I (C)');
   assert.match(elements.syllabusPopupBody.innerHTML, /Teaching Progress/);
   assert.match(elements.syllabusPopupBody.innerHTML, /syl-topic-checkbox-input/);
+  assert.match(elements.syllabusPopupBody.innerHTML, /ondblclick/);
   assert.match(elements.syllabusPopupBody.innerHTML, /References|Textbooks/);
+  assert.doesNotMatch(elements.syllabusPopupBody.innerHTML, /Course Description|Course Objectives|Course Outcomes/);
+  assert.doesNotMatch(elements.syllabusPopupBody.innerHTML, /syl-topic-edit-btn|syl-topic-custom-tag/);
   assert.doesNotMatch(elements.syllabusPopupMetaRow.innerHTML, /Hrs\s+Hrs|Credits\s+Credits/i);
 
   // 2. Student role displays "Revision Progress"
@@ -710,6 +713,29 @@ test('API /api/library/syllabus-progress persists strictly per user (teacher vs 
   const t1DelBody = await t1TopicsDel.json();
   assert.deepStrictEqual(t1DelBody.customTopics, []);
   assert.deepStrictEqual(t1DelBody.completedTopics, ['unit:2:topic:1']);
+
+  // 8. Per-user topic reorder (/api/library/syllabus-topics/reorder)
+  const badReorder = await fetch(`${baseUrl}/api/library/syllabus-topics/reorder`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t1Token}` },
+    body: JSON.stringify({ subjectKey: subjKey, sectionKey: 'invalid section', orderedKeys: ['unit:2:topic:0'] })
+  });
+  assert.equal(badReorder.status, 400);
+
+  const reorderedKeys = ['unit:2:topic:3', 'unit:2:topic:0', 'unit:2:topic:1'];
+  const t1Reorder = await fetch(`${baseUrl}/api/library/syllabus-topics/reorder`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t1Token}` },
+    body: JSON.stringify({ subjectKey: subjKey, sectionKey: 'unit:2', orderedKeys: reorderedKeys })
+  });
+  assert.equal(t1Reorder.status, 200);
+  const t1ReorderBody = await t1Reorder.json();
+  assert.deepStrictEqual(t1ReorderBody.topicOrders, { 'unit:2': reorderedKeys });
+
+  const s1AfterReorder = await fetch(`${baseUrl}/api/library/syllabus-topics?subjectKey=${encodeURIComponent(subjKey)}`, {
+    headers: { Authorization: `Bearer ${s1Token}` }
+  });
+  assert.deepStrictEqual((await s1AfterReorder.json()).topicOrders, {});
 });
 
 test('PostgreSQL (PGlite) schema & UPSERT/DELETE compatibility for syllabus_topic_progress and syllabus_user_topics', async () => {
@@ -722,7 +748,8 @@ test('PostgreSQL (PGlite) schema & UPSERT/DELETE compatibility for syllabus_topi
     saveUserSyllabusProgressUpdates,
     getUserSyllabusTopics,
     saveUserSyllabusTopic,
-    deleteUserSyllabusTopic
+    deleteUserSyllabusTopic,
+    saveUserSyllabusTopicOrder
   } = require('../lib/syllabus-progress');
 
   const pg = new PGlite();
@@ -795,5 +822,10 @@ test('PostgreSQL (PGlite) schema & UPSERT/DELETE compatibility for syllabus_topi
 
   const pgDeleted = await deleteUserSyllabusTopic(pgDb, 'pg_teacher_1', subjKey, 'custom:pg_extra_1');
   assert.deepStrictEqual(pgDeleted.customTopics, []);
+
+  const pgReordered = await saveUserSyllabusTopicOrder(pgDb, 'pg_teacher_1', subjKey, 'unit:2', ['unit:2:topic:2', 'unit:2:topic:0']);
+  assert.deepStrictEqual(pgReordered.topicOrders, { 'unit:2': ['unit:2:topic:2', 'unit:2:topic:0'] });
+  const pgStudentTopicsAfterOrder = await getUserSyllabusTopics(pgDb, 'pg_student_1', subjKey);
+  assert.deepStrictEqual(pgStudentTopicsAfterOrder.topicOrders, {});
 });
 

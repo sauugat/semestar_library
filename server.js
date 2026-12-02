@@ -4987,7 +4987,8 @@ const {
   saveUserSyllabusProgressUpdates,
   getUserSyllabusTopics,
   saveUserSyllabusTopic,
-  deleteUserSyllabusTopic
+  deleteUserSyllabusTopic,
+  saveUserSyllabusTopicOrder
 } = require('./lib/syllabus-progress');
 
 let syllabusProgressSchemaReady = null;
@@ -5071,6 +5072,20 @@ app.delete('/api/library/syllabus-topics', requireLogin, async (req, res) => {
     res.json(result);
   } catch (err) {
     res.status(err.status || 400).json({ message: err.message || 'Could not delete syllabus topic.' });
+  }
+});
+
+app.post('/api/library/syllabus-topics/reorder', requireLogin, async (req, res) => {
+  try {
+    await ensureSyllabusProgressReady();
+    const callerId = req.user?.studentId || req.student?.studentId || req.session?.studentId;
+    const subjectKey = req.body?.subjectKey;
+    const sectionKey = req.body?.sectionKey;
+    const orderedKeys = req.body?.orderedKeys;
+    const result = await saveUserSyllabusTopicOrder(db, callerId, subjectKey, sectionKey, orderedKeys);
+    res.json(result);
+  } catch (err) {
+    res.status(err.status || 400).json({ message: err.message || 'Could not save topic order.' });
   }
 });
 

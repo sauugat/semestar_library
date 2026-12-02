@@ -82,7 +82,7 @@ const { ensureSyllabusProgressSchema } = require('../lib/syllabus-progress');
   const loginPage = async (context, identifier, password) => {
     const page = await context.newPage();
     page.on('pageerror', err => { throw new Error(`Page error: ${err.message}`); });
-    await page.goto(`${baseUrl}/login.html`);
+    await page.goto(`${baseUrl}/login.html`, { waitUntil: 'domcontentloaded' });
     const loginRes = await page.evaluate(async ({ identifier, password }) => {
       const r = await fetch('/api/login', {
         method: 'POST',
@@ -92,7 +92,7 @@ const { ensureSyllabusProgressSchema } = require('../lib/syllabus-progress');
       return { ok: r.ok, status: r.status };
     }, { identifier, password });
     assert.equal(loginRes.ok, true, `Login failed for ${identifier}: ${loginRes.status}`);
-    await page.goto(`${baseUrl}/library.html`);
+    await page.goto(`${baseUrl}/library.html`, { waitUntil: 'domcontentloaded' });
     await page.locator('.course-card-minimal').first().waitFor({ timeout: 10000 });
     return page;
   };
@@ -207,12 +207,20 @@ const { ensureSyllabusProgressSchema } = require('../lib/syllabus-progress');
       const cards = Array.from(document.querySelectorAll('.syl-popup-section-card'));
       const lastCardRect = cards.length ? cards[cards.length - 1].getBoundingClientRect() : null;
       const bodyRect = bodyEl ? bodyEl.getBoundingClientRect() : null;
+      const cardRect = card ? card.getBoundingClientRect() : null;
+      const completedLabel = document.querySelector('.syl-popup-topic-item.completed .syl-topic-label-text');
+      const completedStyle = completedLabel ? getComputedStyle(completedLabel) : null;
+      const bodyText = bodyEl ? bodyEl.innerText : '';
       return {
         pillText: pill ? pill.textContent.trim() : null,
         pillColor: pillStyle ? pillStyle.color : null,
         pillBg: pillStyle ? pillStyle.backgroundColor : null,
         cardTransform: cardStyle ? cardStyle.transform : null,
-        cardOverflow: cardStyle ? cardStyle.overflow : null,
+        cardWidthRatio: cardRect ? cardRect.width / window.innerWidth : 0,
+        cardHeightRatio: cardRect ? cardRect.height / window.innerHeight : 0,
+        completedTextDecoration: completedStyle ? (completedStyle.textDecorationLine || completedStyle.textDecoration) : null,
+        hasIntroCards: /Course Description|Course Objectives|Course Outcomes/.test(bodyText),
+        editPencilCount: document.querySelectorAll('.syl-topic-edit-btn').length,
         lastCardVisibleInsideBody: Boolean(lastCardRect && bodyRect && lastCardRect.top < bodyRect.bottom && lastCardRect.bottom > bodyRect.top)
       };
     });
@@ -221,6 +229,11 @@ const { ensureSyllabusProgressSchema } = require('../lib/syllabus-progress');
     assert.equal(darkMetrics.pillBg, 'rgb(244, 244, 245)');
     assert.equal(darkMetrics.pillColor, 'rgb(9, 9, 11)');
     assert.equal(darkMetrics.cardTransform, 'none', 'Open syllabus popup card should not hold a transform layer');
+    assert.ok(darkMetrics.cardWidthRatio >= 0.78 && darkMetrics.cardWidthRatio <= 0.85, `Popup width should be ~80% of screen, got ${darkMetrics.cardWidthRatio}`);
+    assert.ok(darkMetrics.cardHeightRatio >= 0.78 && darkMetrics.cardHeightRatio <= 0.86, `Popup height should be ~80% of screen, got ${darkMetrics.cardHeightRatio}`);
+    assert.equal(darkMetrics.completedTextDecoration, 'none', 'Selected topics must NOT have line-through text decoration');
+    assert.equal(darkMetrics.hasIntroCards, false, 'Course Description / Objectives / Outcomes cards must be hidden');
+    assert.equal(darkMetrics.editPencilCount, 0, 'Pencil edit button must be removed');
     assert.equal(darkMetrics.lastCardVisibleInsideBody, true, 'Scrolled bottom card must render cleanly inside popup body');
 
     // Clear Unit 2, then rapid-click 3 checkboxes back-to-back in-place with zero childList DOM rebuilds or flickers
@@ -263,25 +276,46 @@ const { ensureSyllabusProgressSchema } = require('../lib/syllabus-progress');
     assert.deepStrictEqual(rapidState.checkedFlags, [true, false, true], 'Rapid ticks must update optimistically at 0ms without reverting');
     assert.equal(rapidState.pill, '2/5');
 
-    // === 4. PER-USER EDIT EXISTING & ADD CUSTOM TOPIC IN UI ===
-    // Teacher edits topic 0 in Unit 2
-    await unit2CardInFull.locator('.syl-topic-edit-btn').first().click({ force: true });
-    await unit2CardInFull.locator('.syl-topic-edit-input').fill('2.1 Agile & Extreme Programming (Teacher Custom)');
+    // === 4. PER-USER DOUBLE-TAP/CLICK EDIT EXISTING & ADD CUSTOM TOPIC IN UI (NO EDITED/ADDED TAGS) ===
+    // Teacher double-clicks topic 0 in Unit 2 to edit
+    await unit2CardInFull.locator('.syl-popup-topic-line').first().dblclick();
+    await unit2CardInFull.locator('.syl-topic-edit-input').fill('2.1 Agile & Extreme Programming');
     await unit2CardInFull.locator('.syl-topic-inline-btn.primary', { hasText: 'Save' }).click();
-    await teacherPage.waitForFunction(() => document.body.innerText.includes('2.1 Agile & Extreme Programming (Teacher Custom)'));
+    await teacherPage.waitForFunction(() => document.body.innerText.includes('2.1 Agile & Extreme Programming'));
 
     // Teacher adds a custom topic to Unit 2 and checks it
     await unit2CardInFull.locator('.syl-add-topic-trigger').click();
-    await unit2CardInFull.locator('.syl-topic-add-input').fill('Extra Kanban Velocity Lab (Teacher Only)');
+    await unit2CardInFull.locator('.syl-topic-add-input').fill('Extra Kanban Velocity Lab');
     await unit2CardInFull.locator('.syl-topic-inline-btn.primary', { hasText: 'Add' }).click();
-    await teacherPage.waitForFunction(() => document.body.innerText.includes('Extra Kanban Velocity Lab (Teacher Only)'));
-    await unit2CardInFull.locator('.syl-popup-topic-item', { hasText: 'Extra Kanban Velocity Lab (Teacher Only)' }).click();
+    await teacherPage.waitForFunction(() => document.body.innerText.includes('Extra Kanban Velocity Lab'));
+    await unit2CardInFull.locator('.syl-popup-topic-item', { hasText: 'Extra Kanban Velocity Lab' }).click();
     await teacherPage.waitForFunction(() => {
       const card = Array.from(document.querySelectorAll('.syl-popup-section-card')).find(c => c.textContent.includes('Agile Software Development'));
       return card && card.querySelector('.syl-unit-progress-pill')?.textContent?.trim() === '3/6';
     });
+    assert.equal(await unit2CardInFull.locator('.syl-topic-custom-tag').count(), 0, 'Must NOT render Edited/Added badge next to topics');
+    assert.ok(await unit2CardInFull.locator('.syl-topic-drag-handle').count() >= 6, 'Topics with >1 item should render drag handles');
 
-    // Reload as teacher & verify custom/edited topic and checked state all persisted + mobile viewport check
+    // Drag the custom topic ('Extra Kanban Velocity Lab' at bottom) up above the first topic
+    await unit2CardInFull.locator('.syl-popup-topic-line').last().scrollIntoViewIfNeeded();
+    await unit2CardInFull.locator('.syl-popup-topic-line').first().scrollIntoViewIfNeeded();
+    const lastHandleBox = await unit2CardInFull.locator('.syl-topic-drag-handle').last().boundingBox();
+    const firstRowBox = await unit2CardInFull.locator('.syl-popup-topic-line').first().boundingBox();
+    assert.ok(lastHandleBox && firstRowBox, 'Drag handle & target row bounding boxes must exist');
+
+    const reorderRespPromise = teacherPage.waitForResponse(
+      r => r.url().includes('/api/library/syllabus-topics/reorder') && r.request().method() === 'POST'
+    );
+    await teacherPage.mouse.move(lastHandleBox.x + lastHandleBox.width / 2, lastHandleBox.y + lastHandleBox.height / 2);
+    await teacherPage.mouse.down();
+    await teacherPage.mouse.move(lastHandleBox.x + lastHandleBox.width / 2, firstRowBox.y - 4, { steps: 14 });
+    await teacherPage.mouse.up();
+    const reorderResp = await reorderRespPromise;
+    assert.equal(reorderResp.status(), 200, 'Reordering topics should persist via POST /api/library/syllabus-topics/reorder');
+    const firstTopicAfterDrag = await unit2CardInFull.locator('.syl-popup-topic-line .syl-topic-label-text').first().innerText();
+    assert.equal(firstTopicAfterDrag.trim(), 'Extra Kanban Velocity Lab', 'Dragged topic should move to first position');
+
+    // Reload as teacher & verify custom/edited topic, dragged order, and checked state all persisted + mobile viewport check
     await teacherPage.setViewportSize({ width: 390, height: 844 });
     await teacherPage.reload();
     const unit2Mobile = teacherPage.locator('.clean-unit-row', { hasText: 'Unit 2: Agile Software Development' });
@@ -292,9 +326,10 @@ const { ensureSyllabusProgressSchema } = require('../lib/syllabus-progress');
     await unit2Mobile.locator('.view-syllabus-pill-btn').click();
     await teacherPage.locator('#syllabusPopupOverlay.open').waitFor();
     await teacherPage.waitForFunction(() =>
-      document.body.innerText.includes('2.1 Agile & Extreme Programming (Teacher Custom)') &&
-      document.body.innerText.includes('Extra Kanban Velocity Lab (Teacher Only)') &&
-      document.querySelector('.syl-unit-progress-pill')?.textContent?.trim() === '3/6'
+      document.body.innerText.includes('2.1 Agile & Extreme Programming') &&
+      document.body.innerText.includes('Extra Kanban Velocity Lab') &&
+      document.querySelector('.syl-unit-progress-pill')?.textContent?.trim() === '3/6' &&
+      document.querySelector('.syl-popup-topic-line .syl-topic-label-text')?.textContent?.trim() === 'Extra Kanban Velocity Lab'
     );
     await teacherPage.locator('#syllabusPopupCloseBtn').click();
 
@@ -317,8 +352,8 @@ const { ensureSyllabusProgressSchema } = require('../lib/syllabus-progress');
     await studentVerifyPage.waitForFunction(() => document.querySelector('.syl-progress-summary-count')?.textContent?.includes('2 / 5'));
     const studentBodyText = await studentVerifyPage.locator('#syllabusPopupBody').innerText();
     assert.match(studentBodyText, /2\.1 Agile methods/);
-    assert.equal(studentBodyText.includes('Extra Kanban Velocity Lab (Teacher Only)'), false, 'Teacher custom topic must remain invisible to students');
-    assert.equal(studentBodyText.includes('2.1 Agile & Extreme Programming (Teacher Custom)'), false, 'Teacher topic edit must remain invisible to students');
+    assert.equal(studentBodyText.includes('Extra Kanban Velocity Lab'), false, 'Teacher custom topic must remain invisible to students');
+    assert.equal(studentBodyText.includes('2.1 Agile & Extreme Programming'), false, 'Teacher topic edit must remain invisible to students');
     await studentVerifyCtx.close();
 
     console.log('ALL PLAYWRIGHT LIBRARY UI E2E CHECKS PASSED!');

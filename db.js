@@ -1408,7 +1408,7 @@ async function verifyStartupReady() {
     try {
       if (isPostgres && pgPool) {
         const res = await pgPool.query(
-          "SELECT to_regclass('public.students') AS students_tbl, to_regclass('public.posts') AS posts_tbl, to_regclass('public.exam_configurations') AS exam_cfg_tbl, to_regclass('public.student_marks') AS student_marks_tbl, to_regclass('public.marks_audit_logs') AS marks_audit_tbl, to_regclass('public.advertisements') AS ads_tbl, to_regclass('public.syllabus_topic_progress') AS syllabus_progress_tbl, to_regclass('public.syllabus_user_topics') AS syllabus_topics_tbl"
+          "SELECT to_regclass('public.students') AS students_tbl, to_regclass('public.posts') AS posts_tbl, to_regclass('public.exam_configurations') AS exam_cfg_tbl, to_regclass('public.student_marks') AS student_marks_tbl, to_regclass('public.marks_audit_logs') AS marks_audit_tbl, to_regclass('public.advertisements') AS ads_tbl, to_regclass('public.syllabus_topic_progress') AS syllabus_progress_tbl, to_regclass('public.syllabus_user_topics') AS syllabus_topics_tbl, to_regclass('public.syllabus_user_topic_orders') AS syllabus_topic_orders_tbl"
         );
         const row = res.rows && res.rows[0];
         if (row && row.students_tbl && row.posts_tbl) {
@@ -1420,7 +1420,7 @@ async function verifyStartupReady() {
             const { ensureAdvertisementsSchema } = require('./lib/advertisements');
             await ensureAdvertisementsSchema({ exec, isPostgres });
           }
-          if (!row.syllabus_progress_tbl || !row.syllabus_topics_tbl) {
+          if (!row.syllabus_progress_tbl || !row.syllabus_topics_tbl || !row.syllabus_topic_orders_tbl) {
             const { ensureSyllabusProgressSchema } = require('./lib/syllabus-progress');
             await ensureSyllabusProgressSchema({ exec, isPostgres });
           }

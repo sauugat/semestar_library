@@ -59,7 +59,7 @@ function isAppShellAsset(url) {
 
 function isPublicDataEndpoint(url) {
   const p = url.pathname;
-  return p === '/syllabus-data.json' || p === '/syllabus-app-data.json';
+  return p === '/syllabus-data.json' || p === '/syllabus-app-data.json' || p === '/plus2-syllabus-data.json';
 }
 
 function isNetworkFirstScript(url) {

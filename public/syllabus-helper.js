@@ -5,6 +5,45 @@
 (function(window) {
   let _syllabusCache = null;
   let _appSyllabusCache = null;
+  let _plus2SyllabusCache = null;
+
+  async function loadPlus2SyllabusData(onUpdate) {
+    if (window.SWR && typeof window.SWR.get === 'function') {
+      try {
+        const res = await window.SWR.get('/plus2-syllabus-data.json', {
+          ttl: 24 * 60 * 60 * 1000,
+          userScoped: false,
+          fetcher: async () => {
+            const r = await fetch('/plus2-syllabus-data.json');
+            if (!r.ok) throw new Error('Failed to load plus2-syllabus-data.json');
+            return r.json();
+          },
+          onData: (data, meta) => {
+            if (data) _plus2SyllabusCache = data;
+            if (meta && meta.source === 'network' && meta.changed && typeof onUpdate === 'function') {
+              onUpdate(data);
+            }
+          }
+        });
+        if (res && res.data) {
+          _plus2SyllabusCache = res.data;
+          return _plus2SyllabusCache;
+        }
+      } catch (err) {
+        if (_plus2SyllabusCache) return _plus2SyllabusCache;
+      }
+    }
+    if (_plus2SyllabusCache) return _plus2SyllabusCache;
+    try {
+      const res = await fetch('/plus2-syllabus-data.json');
+      if (!res.ok) throw new Error('Failed to load plus2-syllabus-data.json');
+      _plus2SyllabusCache = await res.json();
+      return _plus2SyllabusCache;
+    } catch (err) {
+      console.error('Error loading +2 syllabus data:', err);
+      return { semesters: [], appData: { semesters: [], electives: [] } };
+    }
+  }
 
   async function loadSyllabusData(onUpdate) {
     if (window.SWR && typeof window.SWR.get === 'function') {
@@ -195,8 +234,8 @@
         break;
       }
 
-      // Unit match regex like "1. Introduction  5 hrs" or "Unit 1: Introduction"
-      const unitMatch = trimmed.match(/^(?:Unit\s*)?(\d+)[\.\:]\s+([A-Za-z].*?)(?:\s+[\(\[]?(\d+\s*hrs?|\d+\s*hours?)[\)\]]?)?$/i);
+      // Unit match regex like "1. Introduction  5 hrs" or "Unit 1: Introduction" or "Chapter 1: ..."
+      const unitMatch = trimmed.match(/^(?:Unit\s*|Chapter\s*)?(\d+)[\.\:]\s+([A-Za-z].*?)(?:\s+[\(\[]?(\d+\s*hrs?|\d+\s*hours?)[\)\]]?)?$/i);
       const isSubtopic = /^\d+\.\d+/.test(trimmed);
 
       if (unitMatch && !isSubtopic) {
@@ -228,15 +267,16 @@
     const list = [];
 
     data.semesters.forEach(s => {
+      const isPlus2 = String(s.semester || s.semesterRoman || '').trim() === '+2';
       list.push({
-        id: `Sem_${s.semester}`.replace(/\s+/g, '_'),
-        rawSemester: s.semester,
+        id: isPlus2 ? 'Sem_Plus2' : `Sem_${s.semester}`.replace(/\s+/g, '_'),
+        rawSemester: s.semester || s.semesterRoman,
         year: s.year,
-        semester: s.semester,
-        title: `${s.year} &middot; Semester ${s.semester}`,
-        shortName: `Semester ${s.semester}`,
-        displayPill: `Sem ${s.semester}`,
-        fullLabel: `${s.year} — Semester ${s.semester}`,
+        semester: s.semester || s.semesterRoman,
+        title: isPlus2 ? `${s.year || 'Class 12 (+2)'}` : `${s.year} &middot; Semester ${s.semester}`,
+        shortName: isPlus2 ? '+2' : `Semester ${s.semester}`,
+        displayPill: isPlus2 ? '+2' : `Sem ${s.semester}`,
+        fullLabel: isPlus2 ? '+2 Science (Class 12)' : `${s.year} — Semester ${s.semester}`,
         courses: s.courses || []
       });
     });
@@ -291,13 +331,15 @@
     if (!data) return [];
     const courses = [];
     (data.semesters || []).forEach(s => {
+      const semKey = s.semester || s.semesterRoman || 'I';
+      const isPlus2 = String(semKey).trim() === '+2';
       (s.courses || []).forEach(c => {
         courses.push({
           ...c,
           year: s.year,
-          semester: `Semester ${s.semester}`,
-          rawSemester: s.semester,
-          semId: `Sem_${s.semester}`
+          semester: isPlus2 ? '+2 Science' : `Semester ${semKey}`,
+          rawSemester: semKey,
+          semId: isPlus2 ? 'Sem_Plus2' : `Sem_${semKey}`
         });
       });
     });
@@ -316,6 +358,7 @@
   function normalizeSemester(val) {
     if (!val) return 'I';
     const str = String(val).trim().toUpperCase();
+    if (str === '+2' || str === 'PLUS2' || str.includes('+2') || str === 'CLASS 12' || str === 'CLASS12') return '+2';
     if (str === 'ELECTIVES' || str.includes('ELECTIVE')) return 'Electives';
     if (str === 'GENERAL' || str.includes('GENERAL')) return 'General';
     
@@ -334,6 +377,7 @@
   window.SyllabusHelper = {
     loadSyllabusData,
     loadAppSyllabusData,
+    loadPlus2SyllabusData,
     parseCourseUnits,
     getFormattedSemesters,
     findCourse,

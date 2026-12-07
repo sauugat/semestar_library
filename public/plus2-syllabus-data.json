@@ -1,0 +1,203 @@
+{
+  "programInfo": {
+    "name": "NEB Class 12 Science (+2)",
+    "shortName": "+2 Science",
+    "totalChapters": 65
+  },
+  "semesters": [
+    {
+      "semester": "+2",
+      "semesterRoman": "+2",
+      "year": "Class 12 (+2)",
+      "title": "+2 Science (Class 12)",
+      "courses": [
+        {
+          "code": "PHY12",
+          "title": "Physics",
+          "credit": "25 Chapters",
+          "contents": "Chapter 1: Rotational Dynamics and Oscillatory Motion\nChapter 2: Periodic Motion\nChapter 3: Fluid Mechanics\nChapter 4: First Law of Thermodynamics\nChapter 5: Second Law of Thermodynamics\nChapter 6: Wave Motion\nChapter 7: Mechanical Wave\nChapter 8: Waves in Pipes and Strings\nChapter 9: Acoustic Phenomenon\nChapter 10: Nature and Propagation of Light\nChapter 11: Interference of Light\nChapter 12: Diffraction\nChapter 13: Polarisation\nChapter 14: Electrical Circuits\nChapter 15: Thermoelectric Effect\nChapter 16: Magnetic Fields\nChapter 17: Magnetic Properties of Materials\nChapter 18: Electromagnetic Induction\nChapter 19: Alternating Current\nChapter 20: Electrons\nChapter 21: Photons\nChapter 22: Semiconductor Devices\nChapter 23: Quantization of Energy\nChapter 24: Radioactivity and Nuclear Reaction\nChapter 25: Recent Trends in Physics"
+        },
+        {
+          "code": "CHM12",
+          "title": "Chemistry",
+          "credit": "21 Chapters",
+          "contents": "Chapter 1: Volumetric Analysis\nChapter 2: Ionic Equilibrium\nChapter 3: Chemical Kinetics\nChapter 4: Chemical Thermodynamics\nChapter 5: Electrochemistry\nChapter 6: Transition Metals\nChapter 7: Study of Heavy Metals\nChapter 8: Haloalkanes\nChapter 9: Haloarenes\nChapter 10: Alcohols\nChapter 11: Phenol\nChapter 12: Ethers\nChapter 13: Aldehydes and Ketones\nChapter 14: Carboxylic Acids and Their Derivatives\nChapter 15: Nitro-compounds\nChapter 16: Amines\nChapter 17: Organometallic Compounds\nChapter 18: Chemistry in the Service to Mankind\nChapter 19: Cement\nChapter 20: Paper and Pulp\nChapter 21: Nuclear Chemistry and Applications of Radioactivity"
+        },
+        {
+          "code": "MAT12",
+          "title": "Mathematics",
+          "credit": "19 Chapters",
+          "drawerChapters": [
+            { "num": 1, "title": "Permutation & Combination", "groupTitle": "1. Algebra" },
+            { "num": 2, "title": "Binomial Theorem", "groupTitle": "1. Algebra" },
+            { "num": 3, "title": "Complex Number", "groupTitle": "1. Algebra" },
+            { "num": 4, "title": "Sequence and Series", "groupTitle": "1. Algebra" },
+            { "num": 5, "title": "Matrix Based System of Linear Equations", "groupTitle": "2. Trigonometry" },
+            { "num": 6, "title": "Properties of Triangle", "groupTitle": "2. Trigonometry" },
+            { "num": 7, "title": "Solution of Triangle", "groupTitle": "2. Trigonometry" },
+            { "num": 8, "title": "Conic Section", "groupTitle": "3. Analytic Geometry" },
+            { "num": 9, "title": "Product of Vectors", "groupTitle": "3. Analytic Geometry" },
+            { "num": 10, "title": "Correlation and Regression", "groupTitle": "3. Analytic Geometry" },
+            { "num": 11, "title": "Probability", "groupTitle": "3. Analytic Geometry" },
+            { "num": 12, "title": "Derivatives", "groupTitle": "4. Calculus" },
+            { "num": 13, "title": "Applications of Derivatives", "groupTitle": "4. Calculus" },
+            { "num": 14, "title": "Antiderivative", "groupTitle": "4. Calculus" },
+            { "num": 15, "title": "Differential Equations", "groupTitle": "4. Calculus" },
+            { "num": 16, "title": "System of Linear Equations", "groupTitle": "5. Computational Methods" },
+            { "num": 17, "title": "Linear Programming", "groupTitle": "5. Computational Methods" },
+            { "num": 18, "title": "Statics", "groupTitle": "6. Mechanics" },
+            { "num": 19, "title": "Dynamics: Newton's Laws of Motion and Projectile", "groupTitle": "6. Mechanics" }
+          ],
+          "contents": "Unit 1: Algebra\nUnit 2: Trigonometry\nUnit 3: Analytic Geometry\nUnit 4: Calculus\nUnit 5: Computational Methods\nUnit 6: Mechanics"
+        }
+      ]
+    }
+  ],
+  "appData": {
+    "programInfo": {
+      "name": "NEB Class 12 Science (+2)",
+      "shortName": "+2"
+    },
+    "semesters": [
+      {
+        "semester": "+2",
+        "semesterRoman": "+2",
+        "year": "Class 12 (+2)",
+        "courses": [
+          {
+            "code": "PHY12",
+            "title": "Physics",
+            "credit": 25,
+            "creditDisplay": "25 Chapters",
+            "nature": "Class 12 Science (+2)",
+            "totalHours": "",
+            "units": [
+              { "unitNumber": 1, "title": "Rotational Dynamics and Oscillatory Motion", "topics": ["1. Rotational Dynamics and Oscillatory Motion"] },
+              { "unitNumber": 2, "title": "Periodic Motion", "topics": ["2. Periodic Motion"] },
+              { "unitNumber": 3, "title": "Fluid Mechanics", "topics": ["3. Fluid Mechanics"] },
+              { "unitNumber": 4, "title": "First Law of Thermodynamics", "topics": ["4. First Law of Thermodynamics"] },
+              { "unitNumber": 5, "title": "Second Law of Thermodynamics", "topics": ["5. Second Law of Thermodynamics"] },
+              { "unitNumber": 6, "title": "Wave Motion", "topics": ["6. Wave Motion"] },
+              { "unitNumber": 7, "title": "Mechanical Wave", "topics": ["7. Mechanical Wave"] },
+              { "unitNumber": 8, "title": "Waves in Pipes and Strings", "topics": ["8. Waves in Pipes and Strings"] },
+              { "unitNumber": 9, "title": "Acoustic Phenomenon", "topics": ["9. Acoustic Phenomenon"] },
+              { "unitNumber": 10, "title": "Nature and Propagation of Light", "topics": ["10. Nature and Propagation of Light"] },
+              { "unitNumber": 11, "title": "Interference of Light", "topics": ["11. Interference of Light"] },
+              { "unitNumber": 12, "title": "Diffraction", "topics": ["12. Diffraction"] },
+              { "unitNumber": 13, "title": "Polarisation", "topics": ["13. Polarisation"] },
+              { "unitNumber": 14, "title": "Electrical Circuits", "topics": ["14. Electrical Circuits"] },
+              { "unitNumber": 15, "title": "Thermoelectric Effect", "topics": ["15. Thermoelectric Effect"] },
+              { "unitNumber": 16, "title": "Magnetic Fields", "topics": ["16. Magnetic Fields"] },
+              { "unitNumber": 17, "title": "Magnetic Properties of Materials", "topics": ["17. Magnetic Properties of Materials"] },
+              { "unitNumber": 18, "title": "Electromagnetic Induction", "topics": ["18. Electromagnetic Induction"] },
+              { "unitNumber": 19, "title": "Alternating Current", "topics": ["19. Alternating Current"] },
+              { "unitNumber": 20, "title": "Electrons", "topics": ["20. Electrons"] },
+              { "unitNumber": 21, "title": "Photons", "topics": ["21. Photons"] },
+              { "unitNumber": 22, "title": "Semiconductor Devices", "topics": ["22. Semiconductor Devices"] },
+              { "unitNumber": 23, "title": "Quantization of Energy", "topics": ["23. Quantization of Energy"] },
+              { "unitNumber": 24, "title": "Radioactivity and Nuclear Reaction", "topics": ["24. Radioactivity and Nuclear Reaction"] },
+              { "unitNumber": 25, "title": "Recent Trends in Physics", "topics": ["25. Recent Trends in Physics"] }
+            ]
+          },
+          {
+            "code": "CHM12",
+            "title": "Chemistry",
+            "credit": 21,
+            "creditDisplay": "21 Chapters",
+            "nature": "Class 12 Science (+2)",
+            "totalHours": "",
+            "units": [
+              { "unitNumber": 1, "title": "Volumetric Analysis", "topics": ["1. Volumetric Analysis"] },
+              { "unitNumber": 2, "title": "Ionic Equilibrium", "topics": ["2. Ionic Equilibrium"] },
+              { "unitNumber": 3, "title": "Chemical Kinetics", "topics": ["3. Chemical Kinetics"] },
+              { "unitNumber": 4, "title": "Chemical Thermodynamics", "topics": ["4. Chemical Thermodynamics"] },
+              { "unitNumber": 5, "title": "Electrochemistry", "topics": ["5. Electrochemistry"] },
+              { "unitNumber": 6, "title": "Transition Metals", "topics": ["6. Transition Metals"] },
+              { "unitNumber": 7, "title": "Study of Heavy Metals", "topics": ["7. Study of Heavy Metals"] },
+              { "unitNumber": 8, "title": "Haloalkanes", "topics": ["8. Haloalkanes"] },
+              { "unitNumber": 9, "title": "Haloarenes", "topics": ["9. Haloarenes"] },
+              { "unitNumber": 10, "title": "Alcohols", "topics": ["10. Alcohols"] },
+              { "unitNumber": 11, "title": "Phenol", "topics": ["11. Phenol"] },
+              { "unitNumber": 12, "title": "Ethers", "topics": ["12. Ethers"] },
+              { "unitNumber": 13, "title": "Aldehydes and Ketones", "topics": ["13. Aldehydes and Ketones"] },
+              { "unitNumber": 14, "title": "Carboxylic Acids and Their Derivatives", "topics": ["14. Carboxylic Acids and Their Derivatives"] },
+              { "unitNumber": 15, "title": "Nitro-compounds", "topics": ["15. Nitro-compounds"] },
+              { "unitNumber": 16, "title": "Amines", "topics": ["16. Amines"] },
+              { "unitNumber": 17, "title": "Organometallic Compounds", "topics": ["17. Organometallic Compounds"] },
+              { "unitNumber": 18, "title": "Chemistry in the Service to Mankind", "topics": ["18. Chemistry in the Service to Mankind"] },
+              { "unitNumber": 19, "title": "Cement", "topics": ["19. Cement"] },
+              { "unitNumber": 20, "title": "Paper and Pulp", "topics": ["20. Paper and Pulp"] },
+              { "unitNumber": 21, "title": "Nuclear Chemistry and Applications of Radioactivity", "topics": ["21. Nuclear Chemistry and Applications of Radioactivity"] }
+            ]
+          },
+          {
+            "code": "MAT12",
+            "title": "Mathematics",
+            "credit": 19,
+            "creditDisplay": "19 Chapters",
+            "nature": "Class 12 Science (+2)",
+            "totalHours": "",
+            "units": [
+              {
+                "unitNumber": 1,
+                "title": "Algebra",
+                "topics": [
+                  "1. Permutation & Combination",
+                  "2. Binomial Theorem",
+                  "3. Complex Number",
+                  "4. Sequence and Series"
+                ]
+              },
+              {
+                "unitNumber": 2,
+                "title": "Trigonometry",
+                "topics": [
+                  "5. Matrix Based System of Linear Equations",
+                  "6. Properties of Triangle",
+                  "7. Solution of Triangle"
+                ]
+              },
+              {
+                "unitNumber": 3,
+                "title": "Analytic Geometry",
+                "topics": [
+                  "8. Conic Section",
+                  "9. Product of Vectors",
+                  "10. Correlation and Regression",
+                  "11. Probability"
+                ]
+              },
+              {
+                "unitNumber": 4,
+                "title": "Calculus",
+                "topics": [
+                  "12. Derivatives",
+                  "13. Applications of Derivatives",
+                  "14. Antiderivative",
+                  "15. Differential Equations"
+                ]
+              },
+              {
+                "unitNumber": 5,
+                "title": "Computational Methods",
+                "topics": [
+                  "16. System of Linear Equations",
+                  "17. Linear Programming"
+                ]
+              },
+              {
+                "unitNumber": 6,
+                "title": "Mechanics",
+                "topics": [
+                  "18. Statics",
+                  "19. Dynamics: Newton's Laws of Motion and Projectile"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "electives": []
+  }
+}

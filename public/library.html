@@ -4120,6 +4120,26 @@
         border-radius: 0;
       }
     }
+
+    .plus2-unit-group-label {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-subtle, #6b7280);
+      padding: 8px 4px 2px;
+      margin-top: 2px;
+    }
+
+    .plus2-unit-group-label:first-child {
+      padding-top: 0;
+      margin-top: 0;
+    }
+
+    [data-theme="dark"] .plus2-unit-group-label,
+    body.dark-mode .plus2-unit-group-label {
+      color: #a1a1aa;
+    }
   </style>
   <link rel="stylesheet" href="auth-modal.css?v=25">
   <link rel="stylesheet" href="/theme-overrides.css?v=25">
@@ -4134,6 +4154,7 @@
     <nav class="dash-header-nav">
       <a href="dashboard.html" class="header-nav-item">Feed</a>
       <a href="library.html" class="header-nav-item active">Library</a>
+      <a href="plus2.html" class="header-nav-item">+2</a>
       <a href="/code-lab/subjects.html" class="header-nav-item">Assignments</a>
       <a href="routine.html" class="header-nav-item">Routine</a>
       <a href="attendance.html" class="header-nav-item">Attendance</a>
@@ -4649,8 +4670,25 @@
   </div>
 
   <script>
+    const IS_PLUS2_MODE = typeof window !== 'undefined' && window.location && /(?:^|\/)plus2(?:\.html)?$/i.test(window.location.pathname || '');
+    if (IS_PLUS2_MODE && typeof document !== 'undefined') {
+      document.title = '+2 Library — Physics, Chemistry & Mathematics';
+      if (typeof document.querySelector === 'function') {
+        const libNav = document.querySelector('.dash-header-nav a[href*="library"]');
+        const p2Nav = document.querySelector('.dash-header-nav a[href*="plus2"]');
+        if (libNav) libNav.classList.remove('active');
+        if (p2Nav) p2Nav.classList.add('active');
+        const kicker = document.querySelector('#libHeroBanner .cl-hero-kicker');
+        if (kicker) kicker.textContent = 'CLASS 12 · SCIENCE STREAM';
+        const titleEl = document.getElementById('libSectionHeader');
+        if (titleEl) titleEl.textContent = '+2 Library';
+        const searchInput = document.getElementById('libSearch');
+        if (searchInput) searchInput.placeholder = 'Search Physics, Chemistry, Math chapters or notes…';
+      }
+    }
+
     const libScrollRestore = (typeof window !== 'undefined' && window.SWR && typeof window.SWR.initScrollRestore === 'function')
-      ? window.SWR.initScrollRestore({ key: 'library_list' })
+      ? window.SWR.initScrollRestore({ key: IS_PLUS2_MODE ? 'plus2_library_list' : 'library_list' })
       : null;
     let libScrollRestoredOnce = false;
 
@@ -4736,6 +4774,7 @@
       'VI': 'Semester 6',
       'VII': 'Semester 7',
       'VIII': 'Semester 8',
+      '+2': '+2 Science',
       'Electives': 'Electives',
       'General': 'General'
     };
@@ -4878,6 +4917,11 @@
       const assignedSubjects = isTeacher && Array.isArray(ctx.assignedSubjects) ? ctx.assignedSubjects : [];
       const renames = getLocalSubjectRenames();
 
+      if (typeof IS_PLUS2_MODE !== 'undefined' && IS_PLUS2_MODE) {
+        ALL_COURSES = Array.from(courseMap.values());
+        return;
+      }
+
       if (isTeacher) {
         // Strictly show ONLY the subjects assigned to this teacher
         const ROMANS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
@@ -4942,6 +4986,34 @@
     function parseUnitNumberFromLabel(label) {
       const m = String(label || '').trim().match(/^(?:Unit\s*)?(\d+)(?:\s*[:.\-\s]|$)/i);
       return m ? Number(m[1]) : null;
+    }
+
+    function isPlus2Course(course) {
+      if (!course) return Boolean(typeof IS_PLUS2_MODE !== 'undefined' && IS_PLUS2_MODE);
+      const rawSem = String(course.rawSemester || course.semester || '').trim().toLowerCase();
+      if (rawSem === '+2' || rawSem === '+2 science') return true;
+      const code = String(course.code || '').trim().toUpperCase();
+      return code === 'PHY12' || code === 'CHM12' || code === 'MAT12';
+    }
+
+    function getDrawerChaptersForCourse(course) {
+      if (!course) return [];
+      if (Array.isArray(course.drawerChapters) && course.drawerChapters.length > 0) {
+        return course.drawerChapters.map(ch => ({
+          num: String(ch.num),
+          title: ch.title,
+          groupTitle: ch.groupTitle || '',
+          syllabusUnitNum: ch.groupTitle ? parseUnitNumberFromLabel(ch.groupTitle) : Number(ch.num),
+          topics: [ch.title],
+          labelPrefix: 'Chapter',
+          hrs: ''
+        }));
+      }
+      const prefix = isPlus2Course(course) ? 'Chapter' : 'Unit';
+      return getPreferredCourseUnits(course).map(u => ({
+        ...u,
+        labelPrefix: prefix
+      }));
     }
 
     function findAppCourseForLibrary(course) {
@@ -5012,6 +5084,11 @@
 
     async function ensureAppSyllabusData() {
       if (APP_SYLLABUS_DATA) return APP_SYLLABUS_DATA;
+      if (typeof IS_PLUS2_MODE !== 'undefined' && IS_PLUS2_MODE && window.SyllabusHelper && typeof window.SyllabusHelper.loadPlus2SyllabusData === 'function') {
+        const p2Data = await window.SyllabusHelper.loadPlus2SyllabusData();
+        if (p2Data && p2Data.appData) APP_SYLLABUS_DATA = p2Data.appData;
+        return APP_SYLLABUS_DATA;
+      }
       if (window.SyllabusHelper && typeof window.SyllabusHelper.loadAppSyllabusData === 'function') {
         APP_SYLLABUS_DATA = await window.SyllabusHelper.loadAppSyllabusData();
       }
@@ -6480,17 +6557,23 @@
       if (uploadBtn) uploadBtn.style.display = 'none';
 
       try {
+        const statsUrl = IS_PLUS2_MODE ? '/api/library/stats?semester=%2B2' : '/api/library/stats';
+        const filesUrl = IS_PLUS2_MODE ? '/api/files?semester=%2B2' : '/api/files';
         const onBgLibraryUpdate = () => {
           syncCustomCourses();
           renderView();
         };
         const [sData, appSData, statsRes, filesRes, academicCtx] = await Promise.all([
-          window.SyllabusHelper.loadSyllabusData(() => { SEMESTER_LIST = window.SyllabusHelper.getFormattedSemesters(SYLLABUS_DATA); onBgLibraryUpdate(); }),
-          window.SyllabusHelper.loadAppSyllabusData
-            ? window.SyllabusHelper.loadAppSyllabusData((nextAppData) => { APP_SYLLABUS_DATA = nextAppData; onBgLibraryUpdate(); })
-            : Promise.resolve(null),
-          safeFetchJson('/api/library/stats', [], { onUpdate: (d) => { FILE_STATS = d || []; onBgLibraryUpdate(); } }),
-          safeFetchJson('/api/files', [], { onUpdate: (d) => { ALL_FILES = d || []; onBgLibraryUpdate(); } }),
+          IS_PLUS2_MODE && window.SyllabusHelper.loadPlus2SyllabusData
+            ? window.SyllabusHelper.loadPlus2SyllabusData(() => { SEMESTER_LIST = window.SyllabusHelper.getFormattedSemesters(SYLLABUS_DATA); onBgLibraryUpdate(); })
+            : window.SyllabusHelper.loadSyllabusData(() => { SEMESTER_LIST = window.SyllabusHelper.getFormattedSemesters(SYLLABUS_DATA); onBgLibraryUpdate(); }),
+          IS_PLUS2_MODE
+            ? Promise.resolve(null)
+            : (window.SyllabusHelper.loadAppSyllabusData
+                ? window.SyllabusHelper.loadAppSyllabusData((nextAppData) => { APP_SYLLABUS_DATA = nextAppData; onBgLibraryUpdate(); })
+                : Promise.resolve(null)),
+          safeFetchJson(statsUrl, [], { onUpdate: (d) => { FILE_STATS = d || []; onBgLibraryUpdate(); } }),
+          safeFetchJson(filesUrl, [], { onUpdate: (d) => { ALL_FILES = d || []; onBgLibraryUpdate(); } }),
           window.AcademicContext ? window.AcademicContext.getAcademicContext() : null
         ]);
 
@@ -6533,13 +6616,13 @@
         if (searchPill) searchPill.style.display = 'flex';
 
         SYLLABUS_DATA = sData;
-        APP_SYLLABUS_DATA = appSData;
+        APP_SYLLABUS_DATA = (IS_PLUS2_MODE && sData && sData.appData) ? sData.appData : appSData;
         SEMESTER_LIST = window.SyllabusHelper.getFormattedSemesters(sData);
         FILE_STATS = statsRes || [];
         ALL_FILES = filesRes || [];
         ensureSyllabusProgressLoaded();
 
-        if (window.AcademicContext) {
+        if (!IS_PLUS2_MODE && window.AcademicContext) {
           window.AcademicContext.renderBadge('#academicContextBadge');
         }
 
@@ -6572,6 +6655,15 @@
           if (studentResBtn) studentResBtn.style.display = 'none';
         }
 
+        if (IS_PLUS2_MODE) {
+          ACTIVE_SEM = '+2';
+          if (uploadBtn) {
+            uploadBtn.style.display = (!academicCtx.isStudent && (academicCtx.role === 'teacher' || academicCtx.role === 'admin' || academicCtx.isStaff))
+              ? 'inline-flex'
+              : 'none';
+          }
+        }
+
         syncCustomCourses();
         setupSemSwitcher();
         setupUploadModalControls();
@@ -6583,7 +6675,7 @@
         checkUrl();
         if (window.SWR && typeof window.SWR.registerPageRefresh === 'function') {
           window.SWR.registerPageRefresh(() => refreshLibraryData({ silent: true }), {
-            endpoints: ['/api/library/stats', '/api/files'],
+            endpoints: IS_PLUS2_MODE ? ['/api/library/stats?semester=%2B2', '/api/files?semester=%2B2'] : ['/api/library/stats', '/api/files'],
             ttl: 2 * 60 * 1000
           });
         }
@@ -6606,9 +6698,11 @@
           window.SWR.invalidate(['/api/library', '/api/files', '/api/posts']);
         }
         const forceFetch = !opts.silent;
+        const statsUrl = IS_PLUS2_MODE ? '/api/library/stats?semester=%2B2' : '/api/library/stats';
+        const filesUrl = IS_PLUS2_MODE ? '/api/files?semester=%2B2' : '/api/files';
         const [statsRes, filesRes, academicCtx] = await Promise.all([
-          safeFetchJson('/api/library/stats', [], { force: forceFetch }),
-          safeFetchJson('/api/files', [], { force: forceFetch }),
+          safeFetchJson(statsUrl, [], { force: forceFetch }),
+          safeFetchJson(filesUrl, [], { force: forceFetch }),
           window.AcademicContext ? window.AcademicContext.getAcademicContext({ force: forceFetch }) : null
         ]);
         FILE_STATS = statsRes || [];
@@ -6623,10 +6717,12 @@
             } catch (_) {}
           }
           window.ACADEMIC_CONTEXT = academicCtx;
-          if (window.AcademicContext) {
+          if (!IS_PLUS2_MODE && window.AcademicContext) {
             window.AcademicContext.renderBadge('#academicContextBadge');
           }
-          if (academicCtx.isStudent && academicCtx.semesterRoman) {
+          if (IS_PLUS2_MODE) {
+            ACTIVE_SEM = '+2';
+          } else if (academicCtx.isStudent && academicCtx.semesterRoman) {
             ACTIVE_SEM = academicCtx.semesterRoman;
           }
         }
@@ -6655,6 +6751,11 @@
     function setupSemSwitcher() {
       const switcher = document.getElementById('semSwitcher');
       if (!switcher) return;
+      if (IS_PLUS2_MODE) {
+        switcher.innerHTML = '';
+        switcher.style.display = 'none';
+        return;
+      }
       const ctx = window.ACADEMIC_CONTEXT;
 
       // For students/CRs and teachers: hide the semester filter bar completely and show only their courses
@@ -6702,7 +6803,7 @@
     function updateHeaderTitle() {
       const h = document.getElementById('libSectionHeader');
       if (!h) return;
-      h.textContent = 'Library';
+      h.textContent = IS_PLUS2_MODE ? '+2 Library' : 'Library';
     }
 
     let CURRENT_DRAWER_FILES = [];
@@ -6724,6 +6825,7 @@
       const ctx = window.ACADEMIC_CONTEXT;
       if (!ctx) return false;
       if (ctx.role === 'admin' || ctx.canManageCohorts) return true;
+      if (ctx.role === 'teacher' && typeof isPlus2Course === 'function' && isPlus2Course({ title: subjectTitle, code: subjectCode })) return true;
       if (ctx.role === 'teacher' && Array.isArray(ctx.assignedSubjects)) {
         const cTitle = String(subjectTitle || '').trim().toLowerCase();
         const cCode = String(subjectCode || '').trim().toLowerCase();
@@ -7395,12 +7497,12 @@
         const isTeacher = ctx && ctx.role === 'teacher';
         const isAdmin = ctx && (ctx.role === 'admin' || ctx.canManageCohorts) && !isTeacher;
         if (switcher) {
-          switcher.style.display = isAdmin ? 'flex' : 'none';
+          switcher.style.display = (!IS_PLUS2_MODE && isAdmin) ? 'flex' : 'none';
         }
         updateHeaderTitle();
 
-        // Handle unassigned students cleanly when no semester is resolved (never for teachers or admins)
-        if (ctx && ctx.isStudent && !isTeacher && !isAdmin && ctx.isUnassigned && !ctx.semesterRoman) {
+        // Handle unassigned students cleanly when no semester is resolved (never for teachers, admins, or +2)
+        if (!IS_PLUS2_MODE && ctx && ctx.isStudent && !isTeacher && !isAdmin && ctx.isUnassigned && !ctx.semesterRoman) {
           container.innerHTML = `
             <div class="unassigned-academic-card">
               <h3>Class Not Assigned</h3>
@@ -7413,7 +7515,7 @@
           return;
         }
 
-        const list = (isTeacher || (isAdmin && ACTIVE_SEM === 'ALL'))
+        const list = (IS_PLUS2_MODE || isTeacher || (isAdmin && ACTIVE_SEM === 'ALL'))
           ? ALL_COURSES
           : ALL_COURSES.filter(c => c.rawSemester === ACTIVE_SEM);
 
@@ -7445,20 +7547,21 @@
 
       // 2. Matching Chapters / Units (scoped to active semester for students)
       const ctxSearch = window.ACADEMIC_CONTEXT;
-      const scopedSearchCourses = (ctxSearch && ctxSearch.isStudent && ACTIVE_SEM)
+      const scopedSearchCourses = (!IS_PLUS2_MODE && ctxSearch && ctxSearch.isStudent && ACTIVE_SEM)
         ? ALL_COURSES.filter(c => c.rawSemester === ACTIVE_SEM)
         : ALL_COURSES;
       const matchChapters = [];
       const seenChapters = new Set();
       scopedSearchCourses.forEach(c => {
-        const units = getPreferredCourseUnits(c);
+        const units = getDrawerChaptersForCourse(c);
         if (units.length) {
           const appMatch = findAppCourseForLibrary(c);
           units.forEach(u => {
-            const uTitleMatch = u.title.toLowerCase().includes(q);
+            const uTitleMatch = u.title.toLowerCase().includes(q) || (u.groupTitle && u.groupTitle.toLowerCase().includes(q));
             const uTopicsMatch = u.topics && u.topics.some(t => t.toLowerCase().includes(q));
             if (uTitleMatch || uTopicsMatch) {
-              const key = `${c.title}::Unit ${u.num}`;
+              const labelPrefix = u.labelPrefix || 'Unit';
+              const key = `${c.title}::${labelPrefix} ${u.num}`;
               if (!seenChapters.has(key)) {
                 seenChapters.add(key);
                 matchChapters.push({
@@ -7466,7 +7569,9 @@
                   courseCode: c.code,
                   rawSemester: c.rawSemester,
                   semLabel: SEM_MAP[c.rawSemester] || c.rawSemester,
-                  unitNum: u.num,
+                  unitNum: u.syllabusUnitNum || u.num,
+                  drawerNum: u.num,
+                  labelPrefix,
                   unitTitle: u.title,
                   hrs: u.hrs,
                   isCustom: Boolean(c.isCustom),
@@ -7566,19 +7671,19 @@
             </h3>
             <div>
               ${matchChapters.slice(0, 12).map(ch => `
-                <div class="search-chapter-item" onclick="openDrawer('${escapeJs(ch.courseTitle)}'${ch.unitNum ? `, '${ch.unitNum}'` : ''})">
+                <div class="search-chapter-item" onclick="openDrawer('${escapeJs(ch.courseTitle)}'${ch.drawerNum || ch.unitNum ? `, '${ch.drawerNum || ch.unitNum}'` : ''})">
                   <div style="min-width:0;">
                     <div style="display:flex; align-items:center; gap:8px; margin-bottom:3px;">
                       <span class="course-code-badge">${escapeHtml(ch.courseCode || 'COURSE')}</span>
                       <span style="font-size:12px; font-weight:600; color:var(--text-muted);">${escapeHtml(ch.courseTitle)} &middot; ${ch.semLabel}</span>
                     </div>
                     <p style="font-size:14.5px; font-weight:700; color:var(--text); margin:0;">
-                      ${ch.unitNum ? `Unit ${ch.unitNum}: ` : ''}${escapeHtml(ch.unitTitle)} ${ch.hrs ? `<span style="font-size:12px; font-weight:500; color:var(--text-muted);">(${escapeHtml(ch.hrs)})</span>` : ''}
+                      ${ch.drawerNum || ch.unitNum ? `${escapeHtml(ch.labelPrefix || 'Unit')} ${escapeHtml(String(ch.drawerNum || ch.unitNum))}: ` : ''}${escapeHtml(ch.unitTitle)} ${ch.hrs ? `<span style="font-size:12px; font-weight:500; color:var(--text-muted);">(${escapeHtml(ch.hrs)})</span>` : ''}
                     </p>
                   </div>
                   <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex-shrink:0;">
                     ${renderSearchChapterSyllabusBtnHtml(ch)}
-                    <span class="open-label" style="font-size:12.5px; font-weight:700; color:var(--accent); white-space:nowrap;">Open Unit &rarr;</span>
+                    <span class="open-label" style="font-size:12.5px; font-weight:700; color:var(--accent); white-space:nowrap;">Open ${ch.labelPrefix === 'Chapter' ? 'Chapter' : 'Unit'} &rarr;</span>
                   </div>
                 </div>
               `).join('')}
@@ -7632,10 +7737,13 @@
     }
 
     function renderCourseCard(c) {
-      const units = getPreferredCourseUnits(c);
+      const units = getDrawerChaptersForCourse(c);
       const semLabel = SEM_MAP[c.rawSemester] || c.rawSemester;
       const appCourse = findAppCourseForLibrary(c);
       const showCardSyllabusBtn = Boolean(appCourse || (!c.isCustom && units.length > 0));
+      const countLabel = units.length
+        ? (isPlus2Course(c) ? `${units.length} Chapters` : `${units.length} Units`)
+        : 'Course';
 
       return `
         <div class="course-card-minimal" onclick="openDrawer('${escapeJs(c.title)}')">
@@ -7646,7 +7754,7 @@
             <h3 class="course-name-clean">${escapeHtml(c.title)}</h3>
           </div>
           <div class="course-card-foot">
-            <span>${units.length ? `${units.length} Units` : 'Course'} &middot; ${semLabel}</span>
+            <span>${countLabel} &middot; ${semLabel}</span>
             <div style="display:flex; align-items:center; gap:8px;">
               ${showCardSyllabusBtn ? `
                 <button type="button" class="view-syllabus-pill-btn card-syllabus-btn" onclick="openCourseSyllabusByTitle('${escapeJs(c.originalTitle || c.title)}', '${escapeJs(c.code || '')}', event)" title="View full syllabus for ${escapeHtml(c.title)}">
@@ -8009,7 +8117,7 @@
 
       document.getElementById('dCourseCode').textContent = course.code || 'COURSE';
       const rawCredit = String(course.credit || '').trim();
-      const metaCredit = rawCredit ? (/credit/i.test(rawCredit) ? rawCredit : `${rawCredit} Credits`) : '— Credits';
+      const metaCredit = rawCredit ? (/credit|chapter/i.test(rawCredit) ? rawCredit : `${rawCredit} Credits`) : '— Credits';
       document.getElementById('dCourseMeta').textContent = `${semLabel} · ${metaCredit}`;
       const dCourseTitleEl = document.getElementById('dCourseTitle');
       if (dCourseTitleEl) {
@@ -8025,7 +8133,7 @@
       const isAdminUser = ctx && (ctx.role === 'admin' || ctx.canManageCohorts);
       const isTeacher = ctx && ctx.role === 'teacher';
       let canManageThisCourse = false;
-      if (isAdminUser) {
+      if (isAdminUser || (isTeacher && isPlus2Course(course))) {
         canManageThisCourse = true;
       } else if (isTeacher && Array.isArray(ctx.assignedSubjects)) {
         const cTitle = (course.title || '').trim().toLowerCase();
@@ -8088,13 +8196,14 @@
       `;
       overlay.classList.add('open');
 
+      const filesEndpoint = `/api/library/files?subject=${encodeURIComponent(course.title)}${isPlus2Course(course) ? '&semester=%2B2' : ''}`;
       const [files, customChapRes] = await Promise.all([
-        safeFetchJson(`/api/library/files?subject=${encodeURIComponent(course.title)}`, []),
+        safeFetchJson(filesEndpoint, []),
         safeFetchJson(`/api/library/custom-chapters?subject=${encodeURIComponent(course.title)}&code=${encodeURIComponent(course.code || '')}`, { chapters: [], overrides: [] }),
         ensureAppSyllabusData()
       ]);
       syncDrawerSyllabusBtn();
-      const units = getPreferredCourseUnits(course);
+      const units = getDrawerChaptersForCourse(course);
       CURRENT_DRAWER_FILES = (files || []).map(f => ({
         ...f,
         canDelete: Boolean(f.canDelete || canManageThisCourse)
@@ -8162,24 +8271,34 @@
       let html = '';
       const allocatedIds = new Set();
       const renderedChapterNamesLower = new Set();
+      let lastRenderedGroupTitle = '';
 
-      // 1. Standard Syllabus Units (if any)
+      // 1. Standard Syllabus Units / +2 Chapters (if any)
       units.forEach((u, i) => {
-        const originalUnitLabel = `Unit ${u.num}: ${u.title}`;
-        if (isChapterDeleted(originalUnitLabel, originalUnitLabel)) {
+        const prefix = u.labelPrefix || 'Unit';
+        const originalUnitLabel = `${prefix} ${u.num}: ${u.title}`;
+        const legacyAltLabel = prefix === 'Chapter' ? `Unit ${u.num}: ${u.title}` : `Chapter ${u.num}: ${u.title}`;
+        if (isChapterDeleted(originalUnitLabel, originalUnitLabel) || isChapterDeleted(legacyAltLabel, legacyAltLabel)) {
           renderedChapterNamesLower.add(originalUnitLabel.toLowerCase());
           return;
         }
         const displayUnitLabel = getResolvedChapterName(originalUnitLabel, originalUnitLabel);
         renderedChapterNamesLower.add(originalUnitLabel.toLowerCase());
+        renderedChapterNamesLower.add(legacyAltLabel.toLowerCase());
         renderedChapterNamesLower.add(displayUnitLabel.toLowerCase());
+
+        if (u.groupTitle && u.groupTitle !== lastRenderedGroupTitle) {
+          lastRenderedGroupTitle = u.groupTitle;
+          html += `<div class="plus2-unit-group-label">${escapeHtml(u.groupTitle)}</div>`;
+        }
 
         const rawUFiles = CURRENT_DRAWER_FILES.filter(f => {
           if (!f.chapter) return false;
           const ch = f.chapter.toLowerCase().trim();
           const matchDisplay = ch === displayUnitLabel.toLowerCase().trim();
           const matchOrig = ch === originalUnitLabel.toLowerCase().trim();
-          const matchUnitNum = ch.includes(`unit ${u.num}`) || ch === `unit ${u.num}` || ch.startsWith(`unit ${u.num}:`) || ch.startsWith(`unit ${u.num} `) || ch.startsWith(`unit ${u.num}-`);
+          const matchUnitNum = ch === `unit ${u.num}` || ch.startsWith(`unit ${u.num}:`) || ch.startsWith(`unit ${u.num} `) || ch.startsWith(`unit ${u.num}-`) ||
+            ch === `chapter ${u.num}` || ch.startsWith(`chapter ${u.num}:`) || ch.startsWith(`chapter ${u.num} `) || ch.startsWith(`chapter ${u.num}-`);
           const matchTitle = u.title && u.title.length > 3 && ch.includes(u.title.toLowerCase());
           return matchDisplay || matchOrig || matchUnitNum || matchTitle;
         });
@@ -8190,12 +8309,15 @@
           (autoOpenChapterName && (autoOpenChapterName.toLowerCase() === displayUnitLabel.toLowerCase() || autoOpenChapterName.toLowerCase() === originalUnitLabel.toLowerCase())) ||
           (!autoOpenUnitNum && !autoOpenChapterName && (i === 0 || uFiles.length > 0));
 
+        const sylUnitTarget = u.syllabusUnitNum || u.num;
+        const sylFullLabel = u.groupTitle ? `Unit ${sylUnitTarget}: ${u.groupTitle.replace(/^\d+\.\s*/, '')}` : displayUnitLabel;
+
         html += `
           <div class="clean-unit-row ${isOpen ? 'open' : ''}" data-unit-chapter="${escapeHtml(displayUnitLabel)}" data-original-chapter="${escapeHtml(originalUnitLabel)}">
             <div class="clean-unit-head" onclick="this.parentElement.classList.toggle('open')">
               <span class="clean-unit-head-title">${escapeHtml(displayUnitLabel)}</span>
               <div class="clean-unit-head-actions">
-                ${renderViewSyllabusChapterBtnHtml(course, u.num, displayUnitLabel)}
+                ${renderViewSyllabusChapterBtnHtml(course, sylUnitTarget, sylFullLabel)}
                 ${canManageThisCourse ? renderChapterThreeDotMenuHtml(course.title, course.code, displayUnitLabel, originalUnitLabel, uFiles.map(f => f.id)) : ''}
               </div>
             </div>
@@ -8204,7 +8326,7 @@
               ${uFiles.length ? uFiles.map((f, idx) => renderChapterFileRowHtml(f, canManageThisCourse, idx, uFiles.length, displayUnitLabel)).join('') : `
                 <div style="padding:4px 0 6px;">
                   <p style="font-size:12px; color:var(--text-subtle); margin:0;">
-                    No notes for this unit yet.
+                    No notes for this ${prefix.toLowerCase()} yet.
                   </p>
                 </div>
               `}
@@ -8701,7 +8823,9 @@
         return;
       }
       const semObj = SEMESTER_LIST.find(s => s.rawSemester.toLowerCase() === String(rawSemester || '').toLowerCase() || s.shortName.toLowerCase() === String(rawSemester || '').toLowerCase());
-      const resolvedSemester = semObj ? semObj.shortName : (SEM_MAP[rawSemester] || rawSemester || 'Semester 1');
+      const resolvedSemester = isPlus2Course({ title: subjectTitle, rawSemester })
+        ? '+2'
+        : (semObj ? semObj.shortName : (SEM_MAP[rawSemester] || rawSemester || 'Semester 1'));
 
       PENDING_CHAPTER_UPLOAD = {
         subject: subjectTitle,
@@ -8763,7 +8887,9 @@
                 body: JSON.stringify({
                   filename: file.name,
                   size: file.size,
-                  mimeType: file.type || 'application/octet-stream'
+                  mimeType: file.type || 'application/octet-stream',
+                  subject,
+                  semester
                 })
               });
               if (authRes.status === 401) {
@@ -9293,7 +9419,7 @@
       const ROMANS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 
       let eligibleSemList = SEMESTER_LIST;
-      if (isTeacher) {
+      if (!IS_PLUS2_MODE && isTeacher) {
         eligibleSemList = SEMESTER_LIST.filter(s => {
           const sNum = ROMANS.indexOf(s.rawSemester) + 1;
           return teacherSemNums.has(sNum);
@@ -9302,7 +9428,7 @@
 
       modalSemesterSelect.innerHTML = '<option value="">Select Semester…</option>' +
         eligibleSemList.map(s => `<option value="${s.shortName}">${s.fullLabel}</option>`).join('') +
-        (isTeacher ? '' : '<option value="General">General / All Semesters</option>');
+        (isTeacher || IS_PLUS2_MODE ? '' : '<option value="General">General / All Semesters</option>');
 
       modalSemesterSelect.addEventListener('change', () => {
         const val = modalSemesterSelect.value;
@@ -9320,7 +9446,7 @@
         const sem = SEMESTER_LIST.find(s => s.shortName === val);
         const semNum = sem ? (ROMANS.indexOf(sem.rawSemester) + 1) : null;
 
-        if (isTeacher) {
+        if (isTeacher && val !== '+2') {
           const teacherSubsForSem = teacherSubjects.filter(s => Number(s.semester) === semNum);
           let opts = '<option value="">Select Course / Subject…</option>';
           if (teacherSubsForSem.length) {
@@ -9351,7 +9477,9 @@
             opts += `<option value="${escapeHtml(c.title)}">${escapeHtml(c.title)}</option>`;
           });
         }
-        opts += '<option value="__custom__">+ Custom Subject</option>';
+        if (!isTeacher) {
+          opts += '<option value="__custom__">+ Custom Subject</option>';
+        }
 
         modalSubjectSelect.innerHTML = opts;
         modalSubjectSelect.disabled = false;
@@ -9380,7 +9508,7 @@
         }
 
         const course = (ALL_COURSES || []).find(c => (c.title || '').toLowerCase() === val.toLowerCase()) || window.SyllabusHelper.findCourse(SYLLABUS_DATA, val);
-        const units = course ? getPreferredCourseUnits(course) : [];
+        const units = course ? getDrawerChaptersForCourse(course) : [];
 
         // Find existing custom chapters for this subject
         const existingChapters = new Set();
@@ -9389,7 +9517,7 @@
             const ch = f.chapter.trim();
             const lower = ch.toLowerCase();
             const isGenOrLab = lower === 'general' || lower === 'general notes' || lower === 'complete notes' || lower === 'complete notes / general' || lower.includes('lab') || lower.includes('practical');
-            const isSyllabus = units.some(u => ch.includes(`Unit ${u.num}`) || (u.title && u.title.length > 3 && ch.includes(u.title)));
+            const isSyllabus = units.some(u => ch.includes(`Unit ${u.num}`) || ch.includes(`Chapter ${u.num}`) || (u.title && u.title.length > 3 && ch.includes(u.title)));
             if (!isGenOrLab && !isSyllabus) {
               existingChapters.add(ch);
             }
@@ -9398,9 +9526,12 @@
 
         let opts = '<option value="General">Complete Notes / General</option>';
         if (units.length) {
-          opts += '<optgroup label="Syllabus Units">';
+          const isPlus2Opt = course && isPlus2Course(course);
+          opts += `<optgroup label="${isPlus2Opt ? 'Chapters' : 'Syllabus Units'}">`;
           units.forEach(u => {
-            opts += `<option value="Unit ${u.num}: ${escapeHtml(u.title)}">Unit ${u.num}: ${escapeHtml(u.title)}</option>`;
+            const prefix = u.labelPrefix || (isPlus2Opt ? 'Chapter' : 'Unit');
+            const chapLabel = `${prefix} ${u.num}: ${u.title}`;
+            opts += `<option value="${escapeHtml(chapLabel)}">${escapeHtml(chapLabel)}</option>`;
           });
           opts += '</optgroup>';
         }
@@ -9432,7 +9563,7 @@
         return;
       }
 
-      if (academicCtx.role === 'teacher' && prefillSubject) {
+      if (academicCtx.role === 'teacher' && prefillSubject && !isPlus2Course({ title: prefillSubject, rawSemester: prefillSem })) {
         const isAuth = (academicCtx.assignedSubjects || []).some(s => {
           const sName = (s.name || '').trim().toLowerCase();
           const sCode = (s.code || '').trim().toLowerCase();
@@ -9572,7 +9703,9 @@
               body: JSON.stringify({
                 filename: file.name,
                 size: file.size,
-                mimeType: file.type || 'application/octet-stream'
+                mimeType: file.type || 'application/octet-stream',
+                subject: sub,
+                semester: modalSemesterSelect.value
               })
             });
 

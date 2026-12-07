@@ -354,6 +354,70 @@ const { ensureSyllabusProgressSchema } = require('../lib/syllabus-progress');
     assert.match(studentBodyText, /2\.1 Agile methods/);
     assert.equal(studentBodyText.includes('Extra Kanban Velocity Lab'), false, 'Teacher custom topic must remain invisible to students');
     assert.equal(studentBodyText.includes('2.1 Agile & Extreme Programming'), false, 'Teacher topic edit must remain invisible to students');
+    await studentVerifyPage.locator('#syllabusPopupCloseBtn').click();
+    await studentVerifyPage.locator('#drawerClose').click();
+
+    // === 5. +2 HEADER LINK & FULL +2 LIBRARY WORKFLOW ===
+    // Teacher navigates via "+2" header link from library.html
+    const plus2TeacherCtx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+    const plus2TeacherPage = await loginPage(plus2TeacherCtx, 'browser_teacher_1', teacherPass);
+    const plus2NavLink = plus2TeacherPage.locator('.dash-header-nav a[href*="plus2"]');
+    assert.equal(await plus2NavLink.count(), 1, 'Header must contain +2 navigation link');
+    await plus2NavLink.click();
+    await plus2TeacherPage.waitForURL(/plus2\.html/i);
+    await plus2TeacherPage.waitForFunction(() => document.getElementById('libSectionHeader')?.textContent?.trim() === '+2 Library');
+    assert.equal(await plus2TeacherPage.locator('#uploadNotesBtn').isVisible(), true, 'Teacher must see Upload Notes CTA on +2 page');
+
+    // Verify 3 courses: Physics (25 Chapters), Chemistry (21 Chapters), Mathematics (19 Chapters)
+    const p2CardsText = await plus2TeacherPage.locator('#courseGrid').innerText();
+    assert.match(p2CardsText, /Physics[\s\S]*25 Chapters/);
+    assert.match(p2CardsText, /Chemistry[\s\S]*21 Chapters/);
+    assert.match(p2CardsText, /Mathematics[\s\S]*19 Chapters/);
+
+    // Open Mathematics drawer and check 6 unit headings + 19 chapters
+    await plus2TeacherPage.locator('.course-card-minimal', { hasText: 'Mathematics' }).click();
+    await plus2TeacherPage.locator('#drawerOverlay.open').waitFor();
+    await plus2TeacherPage.locator('.clean-unit-row').first().waitFor();
+    assert.equal(await plus2TeacherPage.locator('.plus2-unit-group-label').count(), 6, 'Mathematics must render all 6 unit sections');
+    assert.equal(await plus2TeacherPage.locator('.clean-unit-row').count(), 19, 'Mathematics must render all 19 chapters');
+    assert.match(await plus2TeacherPage.locator('#drawerBody').innerText(), /Chapter 19: Dynamics: Newton's Laws of Motion and Projectile/);
+    await plus2TeacherPage.locator('#drawerClose').click();
+
+    // Open Physics drawer, upload a PDF note directly into Chapter 3: Fluid Mechanics
+    await plus2TeacherPage.locator('.course-card-minimal', { hasText: 'Physics' }).click();
+    await plus2TeacherPage.locator('#drawerOverlay.open').waitFor();
+    assert.equal(await plus2TeacherPage.locator('.clean-unit-row').count(), 25, 'Physics must render all 25 chapters');
+    const ch3Row = plus2TeacherPage.locator('.clean-unit-row', { hasText: 'Chapter 3: Fluid Mechanics' });
+    await ch3Row.locator('.clean-unit-head').click();
+    const tmpPdf = path.join(os.tmpdir(), `fluid_${Date.now()}.pdf`);
+    fs.writeFileSync(tmpPdf, '%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n');
+    try {
+      const fileChooserPromise = plus2TeacherPage.waitForEvent('filechooser');
+      await ch3Row.locator('.chapter-quick-upload-btn').click();
+      const chooser = await fileChooserPromise;
+      await chooser.setFiles(tmpPdf);
+      await ch3Row.locator('.clean-file-item').first().waitFor({ timeout: 10000 });
+    } finally {
+      try { fs.unlinkSync(tmpPdf); } catch (_) {}
+    }
+
+    // Student opens +2 via header link -> sees Physics note (only View, no Get/Rename/Delete) & does NOT see +2 on BIT Library
+    await studentVerifyPage.locator('.dash-header-nav a[href*="plus2"]').click();
+    await studentVerifyPage.waitForURL(/plus2\.html/i);
+    await studentVerifyPage.locator('.course-card-minimal', { hasText: 'Physics' }).click();
+    await studentVerifyPage.locator('#drawerOverlay.open').waitFor();
+    const stuCh3 = studentVerifyPage.locator('.clean-unit-row', { hasText: 'Chapter 3: Fluid Mechanics' });
+    await stuCh3.waitFor();
+    if (!(await stuCh3.evaluate(el => el.classList.contains('open')))) {
+      await stuCh3.locator('.clean-unit-head').click();
+    }
+    const stuCh3Note = stuCh3.locator('.clean-file-item').first();
+    await stuCh3Note.waitFor();
+    assert.equal(await stuCh3Note.locator('.btn-note-view').count(), 1, 'Student sees View on +2 note');
+    assert.equal(await stuCh3Note.locator('.btn-file-get').count(), 0, 'Student must NOT see Get on +2 note');
+    assert.equal(await stuCh3Note.locator('.file-menu-wrap').count(), 0, 'Student must NOT see 3-dot menu on +2 note');
+
+    await plus2TeacherCtx.close();
     await studentVerifyCtx.close();
 
     console.log('ALL PLAYWRIGHT LIBRARY UI E2E CHECKS PASSED!');

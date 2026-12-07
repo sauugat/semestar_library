@@ -683,6 +683,10 @@ app.get('/library', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'library.html'));
 });
 
+app.get(['/plus2', '/plus2.html'], (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'library.html'));
+});
+
 app.get('/syllabus', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'syllabus.html'));
 });
@@ -3036,6 +3040,48 @@ function handleFileUpload(req, res, next) {
   });
 }
 
+const {
+  PLUS2_SEMESTER_LABEL,
+  normalizePlus2Semester,
+  isPlus2Subject,
+  normalizePlus2SubjectName
+} = require('./lib/plus2-subjects');
+
+async function authorizeLibraryTeacherSubject(db, teacherUserId, subjectInput, semesterInput = null) {
+  if (isPlus2Subject(subjectInput, semesterInput)) {
+    const teacher = await db.get(
+      'SELECT id, user_id, status FROM teachers WHERE user_id = ? OR id = ?',
+      teacherUserId,
+      teacherUserId
+    );
+    if (teacher && teacher.status && teacher.status !== 'active') {
+      const err = new Error('Teacher account is inactive.');
+      err.status = 403;
+      throw err;
+    }
+    const student = await db.get('SELECT studentId, role FROM students WHERE studentId = ?', teacherUserId);
+    if (!teacher && (!student || student.role !== 'teacher')) {
+      const err = new Error('Teacher account not found.');
+      err.status = 403;
+      throw err;
+    }
+    return {
+      isPlus2: true,
+      name: normalizePlus2SubjectName(subjectInput),
+      semester: PLUS2_SEMESTER_LABEL,
+      semesterNo: null
+    };
+  }
+  const { validateTeacherSubjectAuthorization } = require('./lib/teacher-service');
+  const authSub = await validateTeacherSubjectAuthorization(db, teacherUserId, subjectInput, semesterInput);
+  return {
+    isPlus2: false,
+    name: authSub.name,
+    semester: `Semester ${authSub.semester}`,
+    semesterNo: authSub.semester
+  };
+}
+
 app.post('/api/files/upload', requireLogin, handleFileUpload, async (req, res) => {
   const uploadedFiles = req.files || (req.file ? [req.file] : []);
   if (!uploadedFiles || uploadedFiles.length === 0) {
@@ -3080,18 +3126,17 @@ app.post('/api/files/upload', requireLogin, handleFileUpload, async (req, res) =
       }
       return res.status(400).json({ message: 'Subject is required for teacher uploads.' });
     }
-    const { validateTeacherSubjectAuthorization } = require('./lib/teacher-service');
     try {
-      const authSub = await validateTeacherSubjectAuthorization(
+      const authSub = await authorizeLibraryTeacherSubject(
         db,
         academicCtx.studentId,
         subject,
         semester || req.body.semester_no
       );
       subject = authSub.name;
-      semester = `Semester ${authSub.semester}`;
+      semester = authSub.semester;
       req.body.semester = semester;
-      req.body.semester_no = authSub.semester;
+      req.body.semester_no = authSub.semesterNo;
       req.body.subject = subject;
     } catch (authErr) {
       for (const f of uploadedFiles) {
@@ -3102,9 +3147,17 @@ app.post('/api/files/upload', requireLogin, handleFileUpload, async (req, res) =
       }
       return res.status(authErr.status || 403).json({ message: authErr.message });
     }
+  } else if (isPlus2Subject(subject, semester)) {
+    subject = normalizePlus2SubjectName(subject);
+    semester = PLUS2_SEMESTER_LABEL;
+    req.body.semester = PLUS2_SEMESTER_LABEL;
+    req.body.semester_no = null;
+    req.body.subject = subject;
   }
 
-  const publishScope = await resolvePublishScope(db, academicCtx, req.body);
+  const publishScope = isPlus2Subject(subject, semester)
+    ? { cohortId: null, semesterNo: null, audienceScope: 'all_students' }
+    : await resolvePublishScope(db, academicCtx, req.body);
 
   const successfulFiles = [];
   const failedFiles = [];
@@ -3388,9 +3441,8 @@ app.post('/api/files/authorize-upload', requireLogin, async (req, res) => {
   const { filename, size, mimeType, subject, semester } = req.body || {};
 
   if (academicCtx.role === 'teacher' && subject) {
-    const { validateTeacherSubjectAuthorization } = require('./lib/teacher-service');
     try {
-      await validateTeacherSubjectAuthorization(db, academicCtx.studentId, subject, semester || req.body.semester_no);
+      await authorizeLibraryTeacherSubject(db, academicCtx.studentId, subject, semester || req.body.semester_no);
     } catch (authErr) {
       return res.status(authErr.status || 403).json({ message: authErr.message });
     }
@@ -3450,22 +3502,27 @@ app.post('/api/files/record-upload', requireLogin, async (req, res) => {
     if (!cleanSubject) {
       return res.status(400).json({ message: 'Subject is required for teacher uploads.' });
     }
-    const { validateTeacherSubjectAuthorization } = require('./lib/teacher-service');
     try {
-      const authSub = await validateTeacherSubjectAuthorization(
+      const authSub = await authorizeLibraryTeacherSubject(
         db,
         academicCtx.studentId,
         cleanSubject,
         cleanSemester || req.body.semester_no
       );
       cleanSubject = authSub.name;
-      cleanSemester = `Semester ${authSub.semester}`;
+      cleanSemester = authSub.semester;
       req.body.semester = cleanSemester;
-      req.body.semester_no = authSub.semester;
+      req.body.semester_no = authSub.semesterNo;
       req.body.subject = cleanSubject;
     } catch (authErr) {
       return res.status(authErr.status || 403).json({ message: authErr.message });
     }
+  } else if (isPlus2Subject(cleanSubject, cleanSemester)) {
+    cleanSubject = normalizePlus2SubjectName(cleanSubject);
+    cleanSemester = PLUS2_SEMESTER_LABEL;
+    req.body.semester = PLUS2_SEMESTER_LABEL;
+    req.body.semester_no = null;
+    req.body.subject = cleanSubject;
   }
 
   // Reject arbitrary external URLs, verify server-issued upload authorization, ownership, size and type
@@ -3539,7 +3596,9 @@ app.post('/api/files/record-upload', requireLogin, async (req, res) => {
     }
   }
 
-  const publishScope = await resolvePublishScope(db, academicCtx, req.body);
+  const publishScope = isPlus2Subject(cleanSubject, cleanSemester)
+    ? { cohortId: null, semesterNo: null, audienceScope: 'all_students' }
+    : await resolvePublishScope(db, academicCtx, req.body);
   const results = [];
 
   try {
@@ -3712,6 +3771,7 @@ app.get('/api/files', requireLogin, async (req, res) => {
   const limit = req.query.limit ? Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 200) : 100;
   const offset = req.query.offset ? Math.max(parseInt(req.query.offset, 10) || 0, 0) : 0;
 
+  const isPlus2Query = normalizePlus2Semester(req.query.semester) === PLUS2_SEMESTER_LABEL;
   const context = await getAcademicContext(db, req);
   const filter = buildAcademicContentFilter(context, {
     tableAlias: 'files',
@@ -3728,7 +3788,15 @@ app.get('/api/files', requireLogin, async (req, res) => {
   let whereSql = filter.sql;
   let whereParams = [...filter.params];
 
-  if (isTeacher) {
+  if (isPlus2Query) {
+    whereSql += ' AND files.semester = ?';
+    whereParams.push(PLUS2_SEMESTER_LABEL);
+  } else {
+    whereSql += " AND COALESCE(files.semester, '') != ?";
+    whereParams.push(PLUS2_SEMESTER_LABEL);
+  }
+
+  if (isTeacher && !isPlus2Query) {
     const activeTeacherId = req.session?.studentId || context.studentId || req.user?.studentId || req.student?.studentId;
     if (!teacherSubjects || teacherSubjects.length === 0) {
       try {
@@ -3813,7 +3881,7 @@ app.get('/api/files', requireLogin, async (req, res) => {
     audience_scope: f.audience_scope || f.audienceScope || 'cohort',
     uploaderRole: f.uploaderRole || 'student',
     isOfficial: f.uploaderRole === 'admin',
-    canDelete: viewerIsAdmin || f.uploadedBy === currentViewerId || (context.role === 'teacher' && teacherSubjectSet.has(String(f.subject || '').trim().toLowerCase()))
+    canDelete: viewerIsAdmin || f.uploadedBy === currentViewerId || (context.role === 'teacher' && (isPlus2Subject(f.subject, f.semester) || teacherSubjectSet.has(String(f.subject || '').trim().toLowerCase())))
   }));
 
   res.json(processed);
@@ -3844,9 +3912,8 @@ app.delete('/api/files/:id', requireLogin, async (req, res) => {
   }
 
   if (isTeacher) {
-    const { validateTeacherSubjectAuthorization } = require('./lib/teacher-service');
     try {
-      await validateTeacherSubjectAuthorization(db, studentId, file.subject);
+      await authorizeLibraryTeacherSubject(db, studentId, file.subject, file.semester);
     } catch (authErr) {
       return res.status(authErr.status || 403).json({ message: authErr.message });
     }
@@ -3903,9 +3970,8 @@ app.post('/api/files/:id/delete', requireLogin, async (req, res) => {
   if (!file) return res.status(404).json({ message: 'File/post not found' });
 
   if (isTeacher) {
-    const { validateTeacherSubjectAuthorization } = require('./lib/teacher-service');
     try {
-      await validateTeacherSubjectAuthorization(db, studentId, file.subject);
+      await authorizeLibraryTeacherSubject(db, studentId, file.subject, file.semester);
     } catch (authErr) {
       return res.status(authErr.status || 403).json({ message: authErr.message });
     }
@@ -3970,10 +4036,9 @@ app.post(['/api/library/chapters/delete-files', '/api/library/chapters/files/del
   }
 
   if (isTeacher) {
-    const { validateTeacherSubjectAuthorization } = require('./lib/teacher-service');
     for (const f of targetFiles) {
       try {
-        await validateTeacherSubjectAuthorization(db, studentId, f.subject);
+        await authorizeLibraryTeacherSubject(db, studentId, f.subject, f.semester);
       } catch (authErr) {
         return res.status(authErr.status || 403).json({ message: `Teacher is not authorized to delete notes for subject "${f.subject}".` });
       }
@@ -4038,11 +4103,10 @@ app.patch(['/api/files/:id', '/api/files/:id/edit'], requireLogin, async (req, r
   if (!file) return res.status(404).json({ message: 'File/post not found' });
 
   if (isTeacher) {
-    const { validateTeacherSubjectAuthorization } = require('./lib/teacher-service');
     try {
-      await validateTeacherSubjectAuthorization(db, studentId, file.subject);
+      await authorizeLibraryTeacherSubject(db, studentId, file.subject, file.semester);
       if (req.body.subject && String(req.body.subject).trim() !== file.subject) {
-        await validateTeacherSubjectAuthorization(db, studentId, String(req.body.subject).trim());
+        await authorizeLibraryTeacherSubject(db, studentId, String(req.body.subject).trim(), file.semester);
       }
     } catch (authErr) {
       return res.status(authErr.status || 403).json({ message: authErr.message });
@@ -4089,11 +4153,10 @@ app.put(['/api/files/:id', '/api/files/:id/edit'], requireLogin, async (req, res
   if (!file) return res.status(404).json({ message: 'File/post not found' });
 
   if (isTeacher) {
-    const { validateTeacherSubjectAuthorization } = require('./lib/teacher-service');
     try {
-      await validateTeacherSubjectAuthorization(db, studentId, file.subject);
+      await authorizeLibraryTeacherSubject(db, studentId, file.subject, file.semester);
       if (req.body.subject && String(req.body.subject).trim() !== file.subject) {
-        await validateTeacherSubjectAuthorization(db, studentId, String(req.body.subject).trim());
+        await authorizeLibraryTeacherSubject(db, studentId, String(req.body.subject).trim(), file.semester);
       }
     } catch (authErr) {
       return res.status(authErr.status || 403).json({ message: authErr.message });
@@ -4558,20 +4621,22 @@ app.use('/api/routine', require('./routes/routine')(db, requireLogin, {
 
 // List all subjects that have at least one file
 app.get('/api/library/subjects', async (req, res) => {
+  const isPlus2Query = normalizePlus2Semester(req.query.semester) === PLUS2_SEMESTER_LABEL;
   const context = await getAcademicContext(db, req);
   const filter = buildAcademicContentFilter(context, {
     tableAlias: 'files',
     requestedCohortId: req.query.cohortId || req.query.cohort_id,
     requestedSemester: req.query.semester || req.query.semester_no
   });
+  const trackSql = isPlus2Query ? ' AND files.semester = ?' : " AND COALESCE(files.semester, '') != ?";
 
   const subjects = await db.all(`
     SELECT subject, COUNT(*) AS fileCount, COUNT(DISTINCT chapter) AS chapterCount
     FROM files
-    WHERE subject IS NOT NULL AND subject != '' AND ${filter.sql}
+    WHERE subject IS NOT NULL AND subject != '' AND ${filter.sql}${trackSql}
     GROUP BY subject
     ORDER BY subject ASC
-  `, ...filter.params);
+  `, ...filter.params, PLUS2_SEMESTER_LABEL);
 
   res.json(subjects);
 });
@@ -4602,19 +4667,21 @@ app.get('/api/library/subjects/:subject/chapters', async (req, res) => {
 
 // Library stats: returns file count grouped by semester, subject, and chapter
 app.get('/api/library/stats', async (req, res) => {
+  const isPlus2Query = normalizePlus2Semester(req.query.semester) === PLUS2_SEMESTER_LABEL;
   const context = await getAcademicContext(db, req);
   const filter = buildAcademicContentFilter(context, {
     tableAlias: 'files',
     requestedCohortId: req.query.cohortId || req.query.cohort_id,
     requestedSemester: req.query.semester || req.query.semester_no
   });
+  const trackSql = isPlus2Query ? ' AND files.semester = ?' : " AND COALESCE(files.semester, '') != ?";
 
   const stats = await db.all(`
     SELECT semester, subject, chapter, COUNT(*) AS fileCount
     FROM files
-    WHERE ${filter.sql}
+    WHERE ${filter.sql}${trackSql}
     GROUP BY semester, subject, chapter
-  `, ...filter.params);
+  `, ...filter.params, PLUS2_SEMESTER_LABEL);
   res.json(stats);
 });
 
@@ -4639,8 +4706,7 @@ app.post('/api/library/subjects/rename', requireLogin, async (req, res) => {
     }
 
     if (isTeacherUser && !isAdminUser) {
-      const { validateTeacherSubjectAuthorization } = require('./lib/teacher-service');
-      await validateTeacherSubjectAuthorization(db, callerId, code || oldName);
+      await authorizeLibraryTeacherSubject(db, callerId, code || oldName);
     }
 
     if (code) {
@@ -4684,8 +4750,7 @@ app.post('/api/library/chapters/create', requireLogin, async (req, res) => {
     }
 
     if (isTeacherUser && !isAdminUser) {
-      const { validateTeacherSubjectAuthorization } = require('./lib/teacher-service');
-      await validateTeacherSubjectAuthorization(db, callerId, subjectCode || subject);
+      await authorizeLibraryTeacherSubject(db, callerId, subjectCode || subject, semester);
     }
 
     try {
@@ -4782,8 +4847,7 @@ app.post('/api/library/chapters/rename', requireLogin, async (req, res) => {
     }
 
     if (isTeacherUser && !isAdminUser) {
-      const { validateTeacherSubjectAuthorization } = require('./lib/teacher-service');
-      await validateTeacherSubjectAuthorization(db, callerId, subjectCode || subject);
+      await authorizeLibraryTeacherSubject(db, callerId, subjectCode || subject, req.body?.semester);
     }
 
     const result = await db.run(
@@ -4868,8 +4932,7 @@ app.post('/api/library/chapters/delete', requireLogin, async (req, res) => {
     }
 
     if (isTeacherUser && !isAdminUser) {
-      const { validateTeacherSubjectAuthorization } = require('./lib/teacher-service');
-      await validateTeacherSubjectAuthorization(db, callerId, subjectCode || subject);
+      await authorizeLibraryTeacherSubject(db, callerId, subjectCode || subject, req.body?.semester);
     }
 
     // 1. Delete files belonging to this chapter
@@ -4963,8 +5026,7 @@ app.post('/api/library/files/reorder', requireLogin, async (req, res) => {
     }
 
     if (isTeacherUser && !isAdminUser && subject) {
-      const { validateTeacherSubjectAuthorization } = require('./lib/teacher-service');
-      await validateTeacherSubjectAuthorization(db, callerId, subject);
+      await authorizeLibraryTeacherSubject(db, callerId, subject);
     }
 
     for (let i = 0; i < orderedFileIds.length; i++) {
@@ -5092,6 +5154,7 @@ app.post('/api/library/syllabus-topics/reorder', requireLogin, async (req, res) 
 // List files with flexible filters (semester, subject, chapter)
 app.get('/api/library/files', async (req, res) => {
   const { semester, subject, chapter } = req.query;
+  const isPlus2Query = normalizePlus2Semester(semester) === PLUS2_SEMESTER_LABEL || isPlus2Subject(subject, semester);
   const limit = req.query.limit ? Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 200) : 100;
   const offset = req.query.offset ? Math.max(parseInt(req.query.offset, 10) || 0, 0) : 0;
   const context = await getAcademicContext(db, req);
@@ -5136,6 +5199,14 @@ app.get('/api/library/files', async (req, res) => {
   `;
   const params = [studentId || '', ...filter.params];
 
+  if (isPlus2Query) {
+    query += ' AND files.semester = ?';
+    params.push(PLUS2_SEMESTER_LABEL);
+  } else {
+    query += " AND COALESCE(files.semester, '') != ?";
+    params.push(PLUS2_SEMESTER_LABEL);
+  }
+
   if (subject) {
     query += ' AND files.subject = ?';
     params.push(subject);
@@ -5158,7 +5229,7 @@ app.get('/api/library/files', async (req, res) => {
     audience_scope: f.audience_scope || f.audienceScope || 'cohort',
     uploaderRole: f.uploaderRole || 'student',
     isOfficial: f.uploaderRole === 'admin',
-    canDelete: viewerIsAdmin || f.uploadedBy === studentId || (context.role === 'teacher' && teacherSubjectSet.has(String(f.subject || '').trim().toLowerCase()))
+    canDelete: viewerIsAdmin || f.uploadedBy === studentId || (context.role === 'teacher' && (isPlus2Subject(f.subject, f.semester) || teacherSubjectSet.has(String(f.subject || '').trim().toLowerCase())))
   }));
 
   res.json(processed);

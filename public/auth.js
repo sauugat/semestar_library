@@ -772,12 +772,43 @@
   // Backwards compatibility alias
   const protectPage = requireAuth;
 
+  function ensurePlus2HeaderNavLink() {
+    if (typeof document === 'undefined') return;
+    const currentPath = (window.location && window.location.pathname) ? window.location.pathname.toLowerCase() : '';
+    const isPlus2Page = currentPath.includes('plus2');
+    document.querySelectorAll('.dash-header-nav').forEach(nav => {
+      const libItem = nav.querySelector('a[href*="library.html"], a[href="/library"]');
+      let plus2Item = nav.querySelector('a[href*="plus2"]');
+      if (!plus2Item) {
+        const useRootPrefix = (libItem && (libItem.getAttribute('href') || '').startsWith('/')) ||
+          currentPath.includes('/code-lab/') ||
+          currentPath.includes('/files/');
+        plus2Item = document.createElement('a');
+        plus2Item.href = useRootPrefix ? '/plus2.html' : 'plus2.html';
+        plus2Item.className = 'header-nav-item';
+        plus2Item.textContent = '+2';
+        if (libItem && libItem.nextSibling) {
+          nav.insertBefore(plus2Item, libItem.nextSibling);
+        } else if (libItem) {
+          nav.appendChild(plus2Item);
+        } else {
+          nav.appendChild(plus2Item);
+        }
+      }
+      if (isPlus2Page) {
+        plus2Item.classList.add('active');
+        if (libItem) libItem.classList.remove('active');
+      }
+    });
+  }
+
   /**
    * Universal Header Hydration
    * Populates user avatar, name, profile chip, and wires up logout buttons.
    */
   async function initHeader(userData) {
     try {
+      ensurePlus2HeaderNavLink();
       let user = userData !== undefined ? userData : (getUserSync() || await getUser());
       if (!user && userData === null) {
         const fallbackUser = getUserSync();
@@ -1084,6 +1115,7 @@
     // Auto-hydrate header on DOM ready for any authenticated page
     const onReady = async () => {
       try {
+        ensurePlus2HeaderNavLink();
         if (window.location.pathname.includes('teacher-onboarding')) {
           return;
         }

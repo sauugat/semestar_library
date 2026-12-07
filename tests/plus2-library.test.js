@@ -1,0 +1,189 @@
+'use strict';
+
+const os = require('os');
+const path = require('path');
+const fs = require('fs');
+const http = require('http');
+
+const testDbPath = path.join(os.tmpdir(), `plus2_library_test_${Date.now()}_${Math.random().toString(36).slice(2)}.db`);
+process.env.NODE_ENV = 'test';
+process.env.DB_PATH = testDbPath;
+process.env.TEACHER_ONBOARDING_ENABLED = 'false';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const bcrypt = require('bcryptjs');
+
+const ROOT = path.resolve(__dirname, '..');
+
+test('plus2-syllabus-data.json has exact Physics (25), Chemistry (21), and Math (6 units / 19 chapters) entries', () => {
+  const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/plus2-syllabus-data.json'), 'utf8'));
+  const SyllabusHelper = require('../public/syllabus-helper.js');
+
+  assert.equal(SyllabusHelper.normalizeSemester('+2'), '+2');
+  const courses = SyllabusHelper.getAllCourses(data);
+  assert.equal(courses.length, 3);
+
+  const physics = courses.find(c => c.title === 'Physics');
+  const chemistry = courses.find(c => c.title === 'Chemistry');
+  const math = courses.find(c => c.title === 'Mathematics');
+  assert.ok(physics && chemistry && math);
+
+  const phyUnits = SyllabusHelper.parseCourseUnits(physics.contents);
+  const chmUnits = SyllabusHelper.parseCourseUnits(chemistry.contents);
+  assert.equal(phyUnits.length, 25);
+  assert.equal(phyUnits[0].title, 'Rotational Dynamics and Oscillatory Motion');
+  assert.equal(phyUnits[24].title, 'Recent Trends in Physics');
+
+  assert.equal(chmUnits.length, 21);
+  assert.equal(chmUnits[0].title, 'Volumetric Analysis');
+  assert.equal(chmUnits[20].title, 'Nuclear Chemistry and Applications of Radioactivity');
+
+  assert.equal(math.drawerChapters.length, 19);
+  assert.equal(math.drawerChapters[0].title, 'Permutation & Combination');
+  assert.equal(math.drawerChapters[18].title, "Dynamics: Newton's Laws of Motion and Projectile");
+  assert.equal(data.appData.semesters[0].courses[2].units.length, 6);
+});
+
+test('+2 routes, upload permissions, and BIT vs +2 note isolation work end-to-end', async (t) => {
+  const app = require('../server');
+  const db = require('../db');
+  const { ensureTeacherSchema, seedCanonicalSubjects } = require('../lib/teacher-service');
+  const { ensureSyllabusProgressSchema } = require('../lib/syllabus-progress');
+
+  await db.initSchema();
+  await ensureTeacherSchema({ exec: db.exec, isPostgres: db.isPostgres });
+  await seedCanonicalSubjects(db);
+  await ensureSyllabusProgressSchema({ exec: db.exec, isPostgres: db.isPostgres });
+
+  let server;
+  let baseUrl;
+  await new Promise((resolve) => {
+    server = http.createServer(app);
+    server.listen(0, '127.0.0.1', () => {
+      baseUrl = `http://127.0.0.1:${server.address().port}`;
+      resolve();
+    });
+  });
+
+  t.after(async () => {
+    if (server) await new Promise((resolve) => server.close(resolve));
+    await db.close();
+    try { fs.unlinkSync(testDbPath); } catch (_) {}
+  });
+
+  const teacherPass = 'TeachPlus2_123!';
+  const studentPass = 'StudPlus2_123!';
+  await db.run(
+    `INSERT INTO students (studentId, name, email, role, passwordHash, semester, department, account_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    'p2_teacher_1', 'Teacher P2', 't_p2@gandaki.edu.np', 'teacher', bcrypt.hashSync(teacherPass, 10), null, 'BIT', 'active'
+  );
+  await db.run(
+    `INSERT INTO teachers (id, user_id, designation, status) VALUES (?, ?, ?, ?)`,
+    'T_P2_1', 'p2_teacher_1', 'Lecturer', 'active'
+  );
+  await db.run(`INSERT INTO teacher_subjects (id, teacher_id, subject_id) VALUES (?, ?, ?)`, 'ts_p2_bct', 'T_P2_1', 'BCT111');
+
+  await db.run(
+    `INSERT INTO students (studentId, name, email, role, passwordHash, semester, department, account_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    'p2_student_1', 'Student P2', 's_p2@gandaki.edu.np', 'student', bcrypt.hashSync(studentPass, 10), 'Semester 3', 'BIT', 'active'
+  );
+
+  const login = async (studentId, password) => {
+    const res = await fetch(`${baseUrl}/api/mobile/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ studentId, password })
+    });
+    assert.equal(res.status, 200);
+    return (await res.json()).token;
+  };
+  const teacherToken = await login('p2_teacher_1', teacherPass);
+  const studentToken = await login('p2_student_1', studentPass);
+
+  // Page routes serve 200
+  const plus2Res = await fetch(`${baseUrl}/plus2.html`);
+  assert.equal(plus2Res.status, 200);
+  const plus2CleanRes = await fetch(`${baseUrl}/plus2`);
+  assert.equal(plus2CleanRes.status, 200);
+
+  // Teacher uploads Physics note in +2 even though teacher_subjects only has BIT BCT111
+  const formPhy = new FormData();
+  formPhy.append('files', new Blob(['fluid mechanics notes'], { type: 'application/pdf' }), 'fluid_mechanics.pdf');
+  formPhy.append('title', 'Fluid Mechanics Ch 3');
+  formPhy.append('semester', '+2');
+  formPhy.append('subject', 'Physics');
+  formPhy.append('chapter', 'Chapter 3: Fluid Mechanics');
+  const upPhy = await fetch(`${baseUrl}/api/files/upload`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${teacherToken}` },
+    body: formPhy
+  });
+  assert.equal(upPhy.status, 200);
+  const upPhyData = await upPhy.json();
+  assert.equal(upPhyData.files.length, 1);
+  assert.equal(upPhyData.files[0].audienceScope, 'all_students');
+  assert.equal(upPhyData.files[0].semesterNo, null);
+  const phyFileId = upPhyData.files[0].id;
+
+  // Student still gets 403 on upload to +2
+  const stuForm = new FormData();
+  stuForm.append('files', new Blob(['stu notes'], { type: 'application/pdf' }), 'stu.pdf');
+  stuForm.append('semester', '+2');
+  stuForm.append('subject', 'Physics');
+  const stuUp = await fetch(`${baseUrl}/api/files/upload`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${studentToken}` },
+    body: stuForm
+  });
+  assert.equal(stuUp.status, 403);
+
+  // Teacher still blocked from unassigned BIT subject ELX111
+  const bitUnauthForm = new FormData();
+  bitUnauthForm.append('files', new Blob(['elx'], { type: 'application/pdf' }), 'elx.pdf');
+  bitUnauthForm.append('semester', 'Semester 1');
+  bitUnauthForm.append('subject', 'ELX111');
+  const bitUnauthRes = await fetch(`${baseUrl}/api/files/upload`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${teacherToken}` },
+    body: bitUnauthForm
+  });
+  assert.equal(bitUnauthRes.status, 403);
+
+  // Student sees Physics note in +2 API queries, NOT in BIT API queries
+  const stuPlus2Files = await fetch(`${baseUrl}/api/library/files?semester=%2B2&subject=Physics`, {
+    headers: { Authorization: `Bearer ${studentToken}` }
+  });
+  assert.equal(stuPlus2Files.status, 200);
+  const stuPlus2List = await stuPlus2Files.json();
+  assert.equal(stuPlus2List.some(f => f.id === phyFileId), true);
+  assert.equal(stuPlus2List[0].canDelete, false);
+
+  const bitFilesRes = await fetch(`${baseUrl}/api/files`, {
+    headers: { Authorization: `Bearer ${studentToken}` }
+  });
+  assert.equal(bitFilesRes.status, 200);
+  const bitFiles = await bitFilesRes.json();
+  assert.equal(bitFiles.some(f => f.id === phyFileId), false, '+2 notes must not leak into BIT /api/files');
+
+  const bitStatsRes = await fetch(`${baseUrl}/api/library/stats`, {
+    headers: { Authorization: `Bearer ${studentToken}` }
+  });
+  assert.equal(bitStatsRes.status, 200);
+  const bitStats = await bitStatsRes.json();
+  assert.equal(bitStats.some(s => s.subject === 'Physics' || s.semester === '+2'), false, '+2 stats must not leak into BIT stats');
+
+  // Teacher can rename & delete +2 note cleanly
+  const patchRes = await fetch(`${baseUrl}/api/files/${phyFileId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${teacherToken}` },
+    body: JSON.stringify({ title: 'Fluid Mechanics Renamed' })
+  });
+  assert.equal(patchRes.status, 200);
+
+  const delRes = await fetch(`${baseUrl}/api/files/${phyFileId}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${teacherToken}` }
+  });
+  assert.equal(delRes.status, 200);
+});

@@ -32,6 +32,7 @@ const noteSearch = require('./lib/note-search');
 const pushNotifications = require('./lib/push-notifications');
 const officePreview = require('./lib/office-preview');
 const gamesTicket = require('./lib/games-ticket');
+const { optimizeFile } = require('./lib/file-optimizer');
 
 const docWorker = require('./lib/doc-ingestion-worker');
 const { computeContentHash } = docWorker;
@@ -3193,13 +3194,29 @@ app.post('/api/files/upload', requireLogin, handleFileUpload, async (req, res) =
 
     let previewFilename = null;
     let contentHash = '';
+    let originalSize = f.size;
+    let storedSize = f.size;
+    let compressionMethod = 'none';
+    let resolvedMimeType = f.mimetype || 'application/octet-stream';
 
     try {
-      // 1. Save main file to persistent blob storage & compute SHA-256 content_hash
+      // 1. Validate, detect format, optimize, and save main file to persistent blob storage
       if (fs.existsSync(filePath)) {
-        const fileBuffer = fs.readFileSync(filePath);
-        contentHash = computeContentHash(fileBuffer);
-        await db.saveFileBlob(f.filename, fileBuffer, f.mimetype || 'application/octet-stream');
+        const opt = await optimizeFile(filePath, {
+          originalName: f.originalname,
+          declaredMimeType: f.mimetype,
+          maxBytes: 250 * 1024 * 1024
+        });
+        originalSize = opt.originalSize;
+        storedSize = opt.storedSize;
+        compressionMethod = opt.compressionMethod;
+        resolvedMimeType = opt.mimeType || resolvedMimeType;
+        contentHash = computeContentHash(opt.isCompressedStream ? opt.originalBuffer : opt.buffer);
+        await db.saveFileBlob(f.filename, opt.buffer, resolvedMimeType, {
+          originalSize,
+          storedSize,
+          compressionMethod
+        });
       }
 
       // 2. Generate previews asynchronously if applicable
@@ -3240,9 +3257,9 @@ app.post('/api/files/upload', requireLogin, handleFileUpload, async (req, res) =
 
       // 3. Insert file record into database
       const result = await db.run(`
-        INSERT INTO files (storedName, originalName, title, semester, subject, chapter, uploadedBy, sizeBytes, uploadedAt, previewName, cohort_id, semester_no, audience_scope)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `, f.filename, f.originalname, fileTitle, semester || (publishScope.semesterNo ? String(publishScope.semesterNo) : null), subject, chapter, currentStudentId, f.size, new Date().toISOString(), previewFilename, publishScope.cohortId, publishScope.semesterNo, publishScope.audienceScope);
+        INSERT INTO files (storedName, originalName, title, semester, subject, chapter, uploadedBy, sizeBytes, uploadedAt, previewName, cohort_id, semester_no, audience_scope, original_size, stored_size, compression_method, mime_type)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `, f.filename, f.originalname, fileTitle, semester || (publishScope.semesterNo ? String(publishScope.semesterNo) : null), subject, chapter, currentStudentId, storedSize, new Date().toISOString(), previewFilename, publishScope.cohortId, publishScope.semesterNo, publishScope.audienceScope, originalSize, storedSize, compressionMethod, resolvedMimeType);
 
       const insertedId = result.lastInsertRowid;
       const indexing = await enqueueUploadedNoteIngestion({
@@ -3261,7 +3278,11 @@ app.post('/api/files/upload', requireLogin, handleFileUpload, async (req, res) =
         storedName: f.filename,
         originalName: f.originalname,
         title: fileTitle,
-        sizeBytes: f.size,
+        sizeBytes: storedSize,
+        originalSize,
+        storedSize,
+        compressionMethod,
+        mimeType: resolvedMimeType,
         previewName: previewFilename,
         cohortId: publishScope.cohortId,
         semesterNo: publishScope.semesterNo,
@@ -3613,11 +3634,12 @@ app.post('/api/files/record-upload', requireLogin, async (req, res) => {
       const storedName = path.basename(f.storedName);
       const originalName = String(f.originalName || 'file').slice(0, 255);
       const sizeBytes = parseInt(f.size, 10) || 0;
+      const mimeType = String(f.mimeType || 'application/octet-stream').slice(0, 255);
 
       const result = await db.run(`
-        INSERT INTO files (storedName, originalName, title, semester, subject, chapter, uploadedBy, sizeBytes, uploadedAt, previewName, cohort_id, semester_no, audience_scope)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `, storedName, originalName, fileTitle, cleanSemester || (publishScope.semesterNo ? String(publishScope.semesterNo) : null), cleanSubject, cleanChapter, currentStudentId, sizeBytes, new Date().toISOString(), null, publishScope.cohortId, publishScope.semesterNo, publishScope.audienceScope);
+        INSERT INTO files (storedName, originalName, title, semester, subject, chapter, uploadedBy, sizeBytes, uploadedAt, previewName, cohort_id, semester_no, audience_scope, original_size, stored_size, compression_method, mime_type)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `, storedName, originalName, fileTitle, cleanSemester || (publishScope.semesterNo ? String(publishScope.semesterNo) : null), cleanSubject, cleanChapter, currentStudentId, sizeBytes, new Date().toISOString(), null, publishScope.cohortId, publishScope.semesterNo, publishScope.audienceScope, sizeBytes, sizeBytes, 'none', mimeType);
 
       const insertedId = result.lastInsertRowid;
       const rawHash = String(f.contentHash || f.sha256 || '').trim().toLowerCase();
@@ -5841,13 +5863,23 @@ app.post('/api/chat/messages', requireLogin, chatRateLimiter, handleChatUpload, 
     attachmentMimeType = file.mimetype;
 
     try {
-      {
-        const fileBuffer = fs.readFileSync(file.path);
-        const saved = await db.saveFileBlob(file.filename, fileBuffer, file.mimetype || 'application/octet-stream');
-        if (!saved) throw new Error('Attachment storage unavailable');
-      }
+      const opt = await optimizeFile(file.path, {
+        originalName: file.originalname,
+        declaredMimeType: file.mimetype,
+        maxBytes: 25 * 1024 * 1024
+      });
+      attachmentMimeType = opt.mimeType || attachmentMimeType;
+      const saved = await db.saveFileBlob(file.filename, opt.buffer, attachmentMimeType || 'application/octet-stream', {
+        originalSize: opt.originalSize,
+        storedSize: opt.storedSize,
+        compressionMethod: opt.compressionMethod
+      });
+      if (!saved) throw new Error('Attachment storage unavailable');
     } catch (err) {
       fs.unlink(file.path, () => {});
+      if (err && err.code === 'INVALID_UPLOAD_FILE') {
+        return res.status(400).json({ message: err.message });
+      }
       console.error('Chat attachment storage failed:', err.message);
       return res.status(503).json({ message: 'Could not save the attachment. Please try again.' });
     }
@@ -6565,9 +6597,18 @@ app.post('/api/profile/avatar', requireLogin, uploadAvatar.single('avatar'), asy
 
   const avatarUrl = `/api/avatar/${req.file.filename}`;
 
-  // Save to persistent blob storage — must not report success if saving failed
+  // Optimize and save to persistent blob storage — must not report success if saving failed
   try {
-    await db.saveFileBlob(req.file.filename, fileBuf, req.file.mimetype || 'image/jpeg');
+    const opt = await optimizeFile(filePath, {
+      originalName: req.file.originalname,
+      declaredMimeType: req.file.mimetype,
+      maxBytes: 5 * 1024 * 1024
+    });
+    await db.saveFileBlob(req.file.filename, opt.buffer, opt.mimeType || req.file.mimetype || 'image/jpeg', {
+      originalSize: opt.originalSize,
+      storedSize: opt.storedSize,
+      compressionMethod: opt.compressionMethod
+    });
   } catch (err) {
     console.error('[Avatar Blob Save Error]:', err.message);
     try { fs.unlinkSync(filePath); } catch (_) {}
@@ -6710,7 +6751,16 @@ app.post('/api/profile/cover', requireLogin, uploadCover.single('cover'), async 
   const coverUrl = `/api/cover/${req.file.filename}`;
 
   try {
-    await db.saveFileBlob(req.file.filename, fileBuf, req.file.mimetype || 'image/jpeg');
+    const opt = await optimizeFile(filePath, {
+      originalName: req.file.originalname,
+      declaredMimeType: req.file.mimetype,
+      maxBytes: 10 * 1024 * 1024
+    });
+    await db.saveFileBlob(req.file.filename, opt.buffer, opt.mimeType || req.file.mimetype || 'image/jpeg', {
+      originalSize: opt.originalSize,
+      storedSize: opt.storedSize,
+      compressionMethod: opt.compressionMethod
+    });
   } catch (err) {
     console.error('[Cover Blob Save Error]:', err.message);
     try { fs.unlinkSync(filePath); } catch (_) {}

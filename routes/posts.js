@@ -3,6 +3,7 @@ const multer = require('multer');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { optimizeFile } = require('../lib/file-optimizer');
 const {
   fetchPostComments,
   fetchCommentReplies,
@@ -811,11 +812,20 @@ module.exports = function createPostsRouter(db, requireLogin, { uploadDir = POST
         });
       }
 
-      const isImg = file.mimetype && file.mimetype.startsWith('image/');
+      const opt = await optimizeFile(file.path, {
+        originalName: file.originalname,
+        declaredMimeType: file.mimetype,
+        maxBytes: MAX_ATTACHMENT_BYTES_PER_FILE
+      });
+      const resolvedMime = opt.mimeType || file.mimetype;
+      const isImg = resolvedMime && resolvedMime.startsWith('image/');
       const mediaType = isImg ? 'image' : 'file';
 
-      const fileBuffer = await fs.promises.readFile(file.path);
-      const saved = await db.saveFileBlob(file.filename, fileBuffer, file.mimetype);
+      const saved = await db.saveFileBlob(file.filename, opt.buffer, resolvedMime, {
+        originalSize: opt.originalSize,
+        storedSize: opt.storedSize,
+        compressionMethod: opt.compressionMethod
+      });
       if (!saved) {
         await removeUploadedImage(file.path);
         return res.status(500).json({ message: 'Could not persist attachment.' });
@@ -834,9 +844,9 @@ module.exports = function createPostsRouter(db, requireLogin, { uploadDir = POST
         relativeUrl,
         studentId,
         mediaType,
-        file.mimetype || null,
+        resolvedMime || null,
         file.originalname || null,
-        file.size || null,
+        opt.storedSize || file.size || null,
         nowIso
       );
 
@@ -845,9 +855,12 @@ module.exports = function createPostsRouter(db, requireLogin, { uploadDir = POST
         url: relativeUrl,
         filename: file.filename,
         media_type: mediaType,
-        mime_type: file.mimetype,
+        mime_type: resolvedMime,
         file_name: file.originalname || null,
-        file_size: file.size || null
+        file_size: opt.storedSize || file.size || null,
+        original_size: opt.originalSize,
+        stored_size: opt.storedSize,
+        compression_method: opt.compressionMethod
       });
     } catch (err) {
       if (req.files) {
@@ -980,10 +993,19 @@ module.exports = function createPostsRouter(db, requireLogin, { uploadDir = POST
 
       for (let i = 0; i < uploadedFiles.length; i++) {
         const file = uploadedFiles[i];
-        const isImg = file.mimetype && file.mimetype.startsWith('image/');
+        const opt = await optimizeFile(file.path, {
+          originalName: file.originalname,
+          declaredMimeType: file.mimetype,
+          maxBytes: MAX_ATTACHMENT_BYTES_PER_FILE
+        });
+        const resolvedMime = opt.mimeType || file.mimetype;
+        const isImg = resolvedMime && resolvedMime.startsWith('image/');
         const mediaType = isImg ? 'image' : 'file';
-        const fileBuffer = await fs.promises.readFile(file.path);
-        const saved = await db.saveFileBlob(file.filename, fileBuffer, file.mimetype);
+        const saved = await db.saveFileBlob(file.filename, opt.buffer, resolvedMime, {
+          originalSize: opt.originalSize,
+          storedSize: opt.storedSize,
+          compressionMethod: opt.compressionMethod
+        });
         if (!saved) throw new Error('Could not persist post attachment.');
         newlySavedBlobs.push(file.filename);
 
@@ -1000,9 +1022,9 @@ module.exports = function createPostsRouter(db, requireLogin, { uploadDir = POST
           relativeUrl,
           req.postUser.studentId,
           mediaType,
-          file.mimetype || null,
+          resolvedMime || null,
           file.originalname || null,
-          file.size || null,
+          opt.storedSize || file.size || null,
           nowIso
         );
 
@@ -1011,9 +1033,9 @@ module.exports = function createPostsRouter(db, requireLogin, { uploadDir = POST
           filename: file.filename,
           url: relativeUrl,
           media_type: mediaType,
-          mime_type: file.mimetype || null,
+          mime_type: resolvedMime || null,
           file_name: file.originalname || null,
-          file_size: file.size || null
+          file_size: opt.storedSize || file.size || null
         });
       }
 
@@ -2007,9 +2029,19 @@ module.exports = function createPostsRouter(db, requireLogin, { uploadDir = POST
 
       for (let i = 0; i < uploadedFiles.length; i++) {
         const file = uploadedFiles[i];
-        const isImg = file.mimetype && file.mimetype.startsWith('image/');
+        const opt = await optimizeFile(file.path, {
+          originalName: file.originalname,
+          declaredMimeType: file.mimetype,
+          maxBytes: MAX_ATTACHMENT_BYTES_PER_FILE
+        });
+        const resolvedMime = opt.mimeType || file.mimetype;
+        const isImg = resolvedMime && resolvedMime.startsWith('image/');
         const mediaType = isImg ? 'image' : 'file';
-        const saved = await db.saveFileBlob(file.filename, await fs.promises.readFile(file.path), file.mimetype);
+        const saved = await db.saveFileBlob(file.filename, opt.buffer, resolvedMime, {
+          originalSize: opt.originalSize,
+          storedSize: opt.storedSize,
+          compressionMethod: opt.compressionMethod
+        });
         if (!saved) throw new Error('Could not persist post attachment.');
         savedBlobs.push(file.filename);
 
@@ -2026,9 +2058,9 @@ module.exports = function createPostsRouter(db, requireLogin, { uploadDir = POST
           relativeUrl,
           req.postUser.studentId,
           mediaType,
-          file.mimetype || null,
+          resolvedMime || null,
           file.originalname || null,
-          file.size || null,
+          opt.storedSize || file.size || null,
           nowIso
         );
 
@@ -2037,9 +2069,9 @@ module.exports = function createPostsRouter(db, requireLogin, { uploadDir = POST
           filename: file.filename,
           url: relativeUrl,
           media_type: mediaType,
-          mime_type: file.mimetype || null,
+          mime_type: resolvedMime || null,
           file_name: file.originalname || null,
-          file_size: file.size || null
+          file_size: opt.storedSize || file.size || null
         });
       }
 

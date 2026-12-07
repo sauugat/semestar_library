@@ -33,8 +33,8 @@
     })();
   </script>
 
-  <script src="/auth.js?v=27"></script>
-  <script src="/js/swr.js?v=27"></script>
+  <script src="/auth.js?v=28"></script>
+  <script src="/js/swr.js?v=28"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Outfit:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
@@ -45,7 +45,7 @@
   <link rel="stylesheet" href="chatbot.css?v=25">
   <link rel="stylesheet" href="auth-modal.css?v=25">
   <script src="auth-modal.js?v=27" defer></script>
-  <script src="syllabus-helper.js?v=26"></script>
+  <script src="syllabus-helper.js?v=28"></script>
   <script src="/academic-context.js"></script>
   <style>
     /* ==========================================================================
@@ -4670,7 +4670,7 @@
   </div>
 
   <script>
-    const IS_PLUS2_MODE = typeof window !== 'undefined' && window.location && /(?:^|\/)plus2(?:\.html)?$/i.test(window.location.pathname || '');
+    const IS_PLUS2_MODE = typeof window !== 'undefined' && window.location && /(?:^|\/)plus2(?:\.html)?\/?$/i.test(window.location.pathname || '');
     if (IS_PLUS2_MODE && typeof document !== 'undefined') {
       document.title = '+2 Library — Physics, Chemistry & Mathematics';
       if (typeof document.querySelector === 'function') {
@@ -4857,7 +4857,7 @@
       });
 
       // Include any canonical electives present in the mobile app syllabus (e.g. 15 vs 12)
-      if (APP_SYLLABUS_DATA && Array.isArray(APP_SYLLABUS_DATA.electives)) {
+      if (!(typeof IS_PLUS2_MODE !== 'undefined' && IS_PLUS2_MODE) && APP_SYLLABUS_DATA && Array.isArray(APP_SYLLABUS_DATA.electives)) {
         APP_SYLLABUS_DATA.electives.forEach(ec => {
           const key = (ec.title || '').toLowerCase().trim();
           if (key && !courseMap.has(key)) {
@@ -4894,9 +4894,10 @@
 
       candidateSubjects.forEach(({ subject, semester }) => {
         if (!subject || !subject.trim() || !semester || !semester.trim()) return;
+        const rawSemester = window.SyllabusHelper.normalizeSemester(semester);
+        if (typeof IS_PLUS2_MODE !== 'undefined' && IS_PLUS2_MODE && rawSemester !== '+2') return;
         const key = subject.toLowerCase().trim();
         if (!courseMap.has(key)) {
-          const rawSemester = window.SyllabusHelper.normalizeSemester(semester);
           const semLabel = SEM_MAP[rawSemester] || (rawSemester === 'General' ? 'General' : `Semester ${rawSemester}`);
           courseMap.set(key, {
             title: subject,
@@ -6563,17 +6564,49 @@
           syncCustomCourses();
           renderView();
         };
+        const loadPlus2DirectFallback = () => safeFetchJson('/plus2-syllabus-data.json', { semesters: [], appData: { semesters: [], electives: [] } }, {
+          ttl: 24 * 60 * 60 * 1000,
+          onUpdate: (nextData) => {
+            if (nextData) {
+              SYLLABUS_DATA = nextData;
+              if (nextData.appData) APP_SYLLABUS_DATA = nextData.appData;
+              SEMESTER_LIST = window.SyllabusHelper.getFormattedSemesters(SYLLABUS_DATA);
+              onBgLibraryUpdate();
+            }
+          }
+        });
         const [sData, appSData, statsRes, filesRes, academicCtx] = await Promise.all([
-          IS_PLUS2_MODE && window.SyllabusHelper.loadPlus2SyllabusData
-            ? window.SyllabusHelper.loadPlus2SyllabusData(() => { SEMESTER_LIST = window.SyllabusHelper.getFormattedSemesters(SYLLABUS_DATA); onBgLibraryUpdate(); })
+          IS_PLUS2_MODE
+            ? (window.SyllabusHelper.loadPlus2SyllabusData
+                ? window.SyllabusHelper.loadPlus2SyllabusData((nextData) => {
+                    if (nextData) {
+                      SYLLABUS_DATA = nextData;
+                      if (nextData.appData) APP_SYLLABUS_DATA = nextData.appData;
+                      SEMESTER_LIST = window.SyllabusHelper.getFormattedSemesters(SYLLABUS_DATA);
+                      onBgLibraryUpdate();
+                    }
+                  })
+                : loadPlus2DirectFallback())
             : window.SyllabusHelper.loadSyllabusData(() => { SEMESTER_LIST = window.SyllabusHelper.getFormattedSemesters(SYLLABUS_DATA); onBgLibraryUpdate(); }),
           IS_PLUS2_MODE
             ? Promise.resolve(null)
             : (window.SyllabusHelper.loadAppSyllabusData
                 ? window.SyllabusHelper.loadAppSyllabusData((nextAppData) => { APP_SYLLABUS_DATA = nextAppData; onBgLibraryUpdate(); })
                 : Promise.resolve(null)),
-          safeFetchJson(statsUrl, [], { onUpdate: (d) => { FILE_STATS = d || []; onBgLibraryUpdate(); } }),
-          safeFetchJson(filesUrl, [], { onUpdate: (d) => { ALL_FILES = d || []; onBgLibraryUpdate(); } }),
+          safeFetchJson(statsUrl, [], {
+            onUpdate: (d) => {
+              const rows = Array.isArray(d) ? d : [];
+              FILE_STATS = IS_PLUS2_MODE ? rows.filter(r => window.SyllabusHelper.normalizeSemester(r.semester) === '+2') : rows;
+              onBgLibraryUpdate();
+            }
+          }),
+          safeFetchJson(filesUrl, [], {
+            onUpdate: (d) => {
+              const rows = Array.isArray(d) ? d : [];
+              ALL_FILES = IS_PLUS2_MODE ? rows.filter(r => window.SyllabusHelper.normalizeSemester(r.semester) === '+2') : rows;
+              onBgLibraryUpdate();
+            }
+          }),
           window.AcademicContext ? window.AcademicContext.getAcademicContext() : null
         ]);
 
@@ -6618,8 +6651,10 @@
         SYLLABUS_DATA = sData;
         APP_SYLLABUS_DATA = (IS_PLUS2_MODE && sData && sData.appData) ? sData.appData : appSData;
         SEMESTER_LIST = window.SyllabusHelper.getFormattedSemesters(sData);
-        FILE_STATS = statsRes || [];
-        ALL_FILES = filesRes || [];
+        const rawStats = Array.isArray(statsRes) ? statsRes : [];
+        const rawFiles = Array.isArray(filesRes) ? filesRes : [];
+        FILE_STATS = IS_PLUS2_MODE ? rawStats.filter(r => window.SyllabusHelper.normalizeSemester(r.semester) === '+2') : rawStats;
+        ALL_FILES = IS_PLUS2_MODE ? rawFiles.filter(r => window.SyllabusHelper.normalizeSemester(r.semester) === '+2') : rawFiles;
         ensureSyllabusProgressLoaded();
 
         if (!IS_PLUS2_MODE && window.AcademicContext) {
@@ -6705,8 +6740,10 @@
           safeFetchJson(filesUrl, [], { force: forceFetch }),
           window.AcademicContext ? window.AcademicContext.getAcademicContext({ force: forceFetch }) : null
         ]);
-        FILE_STATS = statsRes || [];
-        ALL_FILES = filesRes || [];
+        const rawRefreshStats = Array.isArray(statsRes) ? statsRes : [];
+        const rawRefreshFiles = Array.isArray(filesRes) ? filesRes : [];
+        FILE_STATS = IS_PLUS2_MODE ? rawRefreshStats.filter(r => window.SyllabusHelper.normalizeSemester(r.semester) === '+2') : rawRefreshStats;
+        ALL_FILES = IS_PLUS2_MODE ? rawRefreshFiles.filter(r => window.SyllabusHelper.normalizeSemester(r.semester) === '+2') : rawRefreshFiles;
         if (academicCtx) {
           if (academicCtx.role === 'teacher' && (!academicCtx.assignedSubjects || academicCtx.assignedSubjects.length === 0)) {
             try {

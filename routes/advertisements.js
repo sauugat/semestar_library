@@ -5,6 +5,7 @@ const multer = require('multer');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { optimizeFile } = require('../lib/file-optimizer');
 const { recordAdminAudit } = require('../lib/audit-service');
 const { ensurePostsSchema } = require('../lib/posts');
 const {
@@ -184,8 +185,16 @@ module.exports = function createAdvertisementsRouter(db, requireLogin, { uploadD
 
   async function saveUploadedFileToBlob(file, uploaderStudentId) {
     const canonicalMime = resolveCanonicalAdMimeType(file);
-    const fileBuffer = await fs.promises.readFile(file.path);
-    const saved = await db.saveFileBlob(file.filename, fileBuffer, canonicalMime);
+    const opt = await optimizeFile(file.path, {
+      originalName: file.originalname || file.filename,
+      declaredMimeType: canonicalMime,
+      maxBytes: MAX_AD_MEDIA_BYTES
+    });
+    const saved = await db.saveFileBlob(file.filename, opt.buffer, canonicalMime, {
+      originalSize: opt.originalSize,
+      storedSize: opt.storedSize,
+      compressionMethod: opt.compressionMethod
+    });
     if (!saved) {
       await removeLocalUpload(file.path);
       const err = new Error('Could not persist advertisement media.');
@@ -209,7 +218,7 @@ module.exports = function createAdvertisementsRouter(db, requireLogin, { uploadD
         mediaType,
         canonicalMime,
         file.originalname || file.filename || null,
-        file.size || fileBuffer.length || null,
+        opt.storedSize || file.size || null,
         nowIso
       );
     } catch (_) {
@@ -223,7 +232,10 @@ module.exports = function createAdvertisementsRouter(db, requireLogin, { uploadD
       media_type: mediaType,
       mime_type: canonicalMime,
       file_name: file.originalname || file.filename || null,
-      file_size: file.size || fileBuffer.length || null
+      file_size: opt.storedSize || file.size || null,
+      original_size: opt.originalSize,
+      stored_size: opt.storedSize,
+      compression_method: opt.compressionMethod
     };
   }
 

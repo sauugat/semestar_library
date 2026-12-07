@@ -93,7 +93,18 @@ router.post('/upload-assignment-pdf', requireLogin, async (req, res) => {
                 return res.status(400).json({ message: 'Uploaded file is not a valid PDF document.' });
             }
 
-            const saved = await db.saveFileBlob(req.file.filename, buffer, 'application/pdf');
+            const { optimizeFile } = require('../../lib/file-optimizer');
+            const opt = await optimizeFile(filePath, {
+                originalName: req.file.originalname,
+                declaredMimeType: 'application/pdf',
+                maxBytes: 50 * 1024 * 1024
+            });
+
+            const saved = await db.saveFileBlob(req.file.filename, opt.buffer, 'application/pdf', {
+                originalSize: opt.originalSize,
+                storedSize: opt.storedSize,
+                compressionMethod: opt.compressionMethod
+            });
             if (!saved) {
                 try { fs.unlinkSync(filePath); } catch (_) {}
                 return res.status(500).json({ message: 'Failed to save uploaded PDF.' });
@@ -103,7 +114,10 @@ router.post('/upload-assignment-pdf', requireLogin, async (req, res) => {
                 success: true,
                 pdfUrl: `/api/code-lab/pdf/${req.file.filename}`,
                 pdfName: req.file.originalname,
-                filename: req.file.filename
+                filename: req.file.filename,
+                originalSize: opt.originalSize,
+                storedSize: opt.storedSize,
+                compressionMethod: opt.compressionMethod
             });
         } catch (saveErr) {
             try { if (req.file) fs.unlinkSync(req.file.path); } catch (_) {}

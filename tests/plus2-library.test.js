@@ -187,3 +187,19 @@ test('+2 routes, upload permissions, and BIT vs +2 note isolation work end-to-en
   });
   assert.equal(delRes.status, 200);
 });
+
+test('library.html busts cache for syllabus-helper.js and isolates +2 subjects from BIT syllabus', () => {
+  const libraryHtml = fs.readFileSync(path.join(ROOT, 'public/library.html'), 'utf8');
+  assert.match(libraryHtml, /<script src="syllabus-helper\.js\?v=28"><\/script>/);
+  assert.equal(libraryHtml.includes('syllabus-helper.js?v=26'), false);
+  assert.match(libraryHtml, /loadPlus2DirectFallback/);
+  assert.match(libraryHtml, /if \(typeof IS_PLUS2_MODE !== 'undefined' && IS_PLUS2_MODE && rawSemester !== '\+2'\) return;/);
+
+  const swJs = fs.readFileSync(path.join(ROOT, 'public/sw.js'), 'utf8');
+  assert.match(swJs, /const SW_VERSION = 'v28'/);
+  assert.match(swJs, /url\.pathname[\s\S]*\/syllabus-helper\.js/);
+
+  const vercelJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
+  const firstSource = vercelJson.headers?.[0]?.source || '';
+  assert.match(firstSource, /syllabus-helper/);
+});

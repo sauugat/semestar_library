@@ -157,7 +157,7 @@ test('library.html script syntax compiles cleanly and cache/SWR rules include sy
   }
   assert.ok(inlineCount >= 1, 'Expected at least one inline script in library.html');
 
-  assert.match(libraryHtml, /<script src="syllabus-helper\.js\?v=26"><\/script>/);
+  assert.match(libraryHtml, /<script src="syllabus-helper\.js\?v=28"><\/script>/);
   assert.match(libraryHtml, /id="syllabusPopupOverlay"/);
   assert.match(libraryHtml, /id="dViewSyllabusBtn"/);
   assert.match(libraryHtml, /id="syllabusPopupFullBtn"/);
@@ -176,7 +176,7 @@ test('library.html script syntax compiles cleanly and cache/SWR rules include sy
   assert.equal(/view-syllabus-pill-btn[^>]*syllabus\.html/i.test(libraryHtml), false);
 
   const swJs = fs.readFileSync(path.join(ROOT, 'public/sw.js'), 'utf8');
-  assert.match(swJs, /const SW_VERSION = 'v27'/);
+  assert.match(swJs, /const SW_VERSION = 'v28'/);
   assert.match(swJs, /\/syllabus-app-data\.json/);
 
   const swrPublic = fs.readFileSync(path.join(ROOT, 'public/swr.js'), 'utf8');

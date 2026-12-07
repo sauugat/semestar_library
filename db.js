@@ -258,7 +258,10 @@ const camelMap = {
   obtained_marks: 'obtainedMarks', obtainedmarks: 'obtainedMarks',
   published_at: 'publishedAt', publishedat: 'publishedAt',
   published_by: 'publishedBy', publishedby: 'publishedBy',
-  created_by: 'createdBy', createdby: 'createdBy'
+  created_by: 'createdBy', createdby: 'createdBy',
+  original_size: 'originalSize', originalsize: 'originalSize',
+  stored_size: 'storedSize', storedsize: 'storedSize',
+  compression_method: 'compressionMethod', compressionmethod: 'compressionMethod'
 };
 
 function formatRow(row) {
@@ -536,7 +539,11 @@ async function initSchema() {
             previewName TEXT,
             uploadedBy TEXT NOT NULL REFERENCES students(studentId) ON DELETE CASCADE,
             sizeBytes BIGINT NOT NULL,
-            uploadedAt TIMESTAMPTZ NOT NULL
+            uploadedAt TIMESTAMPTZ NOT NULL,
+            original_size BIGINT,
+            stored_size BIGINT,
+            compression_method TEXT DEFAULT 'none',
+            mime_type TEXT
           );
 
           CREATE TABLE IF NOT EXISTS file_likes (
@@ -614,7 +621,10 @@ async function initSchema() {
             filename TEXT UNIQUE NOT NULL,
             mimeType TEXT,
             fileData BYTEA NOT NULL,
-            createdAt TIMESTAMPTZ NOT NULL
+            createdAt TIMESTAMPTZ NOT NULL,
+            original_size BIGINT,
+            stored_size BIGINT,
+            compression_method TEXT DEFAULT 'none'
           );
 
           CREATE TABLE IF NOT EXISTS exam_schedule (
@@ -768,6 +778,10 @@ CREATE INDEX IF NOT EXISTS idx_submission_events_lookup ON submission_events (as
             uploadedBy TEXT NOT NULL,
             sizeBytes INTEGER NOT NULL,
             uploadedAt TEXT NOT NULL,
+            original_size INTEGER,
+            stored_size INTEGER,
+            compression_method TEXT DEFAULT 'none',
+            mime_type TEXT,
             FOREIGN KEY (uploadedBy) REFERENCES students(studentId)
           );
 
@@ -852,7 +866,10 @@ CREATE INDEX IF NOT EXISTS idx_submission_events_lookup ON submission_events (as
             filename TEXT UNIQUE NOT NULL,
             mimeType TEXT,
             fileData BLOB NOT NULL,
-            createdAt TEXT NOT NULL
+            createdAt TEXT NOT NULL,
+            original_size INTEGER,
+            stored_size INTEGER,
+            compression_method TEXT DEFAULT 'none'
           );
 
           CREATE TABLE IF NOT EXISTS exam_schedule (
@@ -1011,6 +1028,13 @@ CREATE INDEX IF NOT EXISTS idx_submission_events_lookup ON submission_events (as
           await exec(`ALTER TABLE submission_events ADD COLUMN IF NOT EXISTS serverReceivedAt TEXT;`);
           await exec(`ALTER TABLE assignment_questions ADD COLUMN IF NOT EXISTS maxPoints INTEGER DEFAULT 10;`);
           await exec(`ALTER TABLE files ADD COLUMN IF NOT EXISTS sort_order INTEGER DEFAULT 0;`);
+          await exec(`ALTER TABLE files ADD COLUMN IF NOT EXISTS original_size BIGINT;`);
+          await exec(`ALTER TABLE files ADD COLUMN IF NOT EXISTS stored_size BIGINT;`);
+          await exec(`ALTER TABLE files ADD COLUMN IF NOT EXISTS compression_method TEXT DEFAULT 'none';`);
+          await exec(`ALTER TABLE files ADD COLUMN IF NOT EXISTS mime_type TEXT;`);
+          await exec(`ALTER TABLE file_blobs ADD COLUMN IF NOT EXISTS original_size BIGINT;`);
+          await exec(`ALTER TABLE file_blobs ADD COLUMN IF NOT EXISTS stored_size BIGINT;`);
+          await exec(`ALTER TABLE file_blobs ADD COLUMN IF NOT EXISTS compression_method TEXT DEFAULT 'none';`);
 
           await exec(`CREATE TABLE IF NOT EXISTS library_custom_chapters (
             id SERIAL PRIMARY KEY,
@@ -1124,6 +1148,15 @@ CREATE INDEX IF NOT EXISTS idx_submission_events_lookup ON submission_events (as
           const fileCols = await all(`PRAGMA table_info(files)`);
           const fileColNames = fileCols.map(c => c.name);
           if (!fileColNames.includes('sort_order')) await exec(`ALTER TABLE files ADD COLUMN sort_order INTEGER DEFAULT 0;`);
+          if (!fileColNames.includes('original_size')) await exec(`ALTER TABLE files ADD COLUMN original_size INTEGER;`);
+          if (!fileColNames.includes('stored_size')) await exec(`ALTER TABLE files ADD COLUMN stored_size INTEGER;`);
+          if (!fileColNames.includes('compression_method')) await exec(`ALTER TABLE files ADD COLUMN compression_method TEXT DEFAULT 'none';`);
+          if (!fileColNames.includes('mime_type')) await exec(`ALTER TABLE files ADD COLUMN mime_type TEXT;`);
+          const blobCols = await all(`PRAGMA table_info(file_blobs)`);
+          const blobColNames = blobCols.map(c => c.name);
+          if (!blobColNames.includes('original_size')) await exec(`ALTER TABLE file_blobs ADD COLUMN original_size INTEGER;`);
+          if (!blobColNames.includes('stored_size')) await exec(`ALTER TABLE file_blobs ADD COLUMN stored_size INTEGER;`);
+          if (!blobColNames.includes('compression_method')) await exec(`ALTER TABLE file_blobs ADD COLUMN compression_method TEXT DEFAULT 'none';`);
 
           await exec(`CREATE TABLE IF NOT EXISTS library_custom_chapters (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1319,21 +1352,41 @@ CREATE INDEX IF NOT EXISTS idx_submission_events_lookup ON submission_events (as
   return initPromise;
 }
 
-async function saveFileBlob(filename, buffer, mimeType = 'application/octet-stream') {
+async function saveFileBlob(filename, buffer, mimeType = 'application/octet-stream', meta = {}) {
   try {
     const baseName = path.basename(filename);
     const now = new Date().toISOString();
-    if (isPostgres) {
-      await run(`
-        INSERT INTO file_blobs (filename, mimeType, fileData, createdAt)
-        VALUES (?, ?, ?, ?)
-        ON CONFLICT (filename) DO UPDATE SET fileData = EXCLUDED.fileData, mimeType = EXCLUDED.mimeType
-      `, baseName, mimeType, buffer, now);
-    } else {
-      await run(`
-        INSERT OR REPLACE INTO file_blobs (filename, mimeType, fileData, createdAt)
-        VALUES (?, ?, ?, ?)
-      `, baseName, mimeType, buffer, now);
+    const storedSize = Number.isFinite(meta.storedSize) ? meta.storedSize : (Buffer.isBuffer(buffer) ? buffer.length : 0);
+    const originalSize = Number.isFinite(meta.originalSize) ? meta.originalSize : storedSize;
+    const compressionMethod = String(meta.compressionMethod || 'none');
+    try {
+      if (isPostgres) {
+        await run(`
+          INSERT INTO file_blobs (filename, mimeType, fileData, createdAt, original_size, stored_size, compression_method)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT (filename) DO UPDATE SET fileData = EXCLUDED.fileData, mimeType = EXCLUDED.mimeType,
+            original_size = EXCLUDED.original_size, stored_size = EXCLUDED.stored_size, compression_method = EXCLUDED.compression_method
+        `, baseName, mimeType, buffer, now, originalSize, storedSize, compressionMethod);
+      } else {
+        await run(`
+          INSERT OR REPLACE INTO file_blobs (filename, mimeType, fileData, createdAt, original_size, stored_size, compression_method)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+        `, baseName, mimeType, buffer, now, originalSize, storedSize, compressionMethod);
+      }
+    } catch (colErr) {
+      // Fallback for minimal test fixtures where compression columns do not exist
+      if (isPostgres) {
+        await run(`
+          INSERT INTO file_blobs (filename, mimeType, fileData, createdAt)
+          VALUES (?, ?, ?, ?)
+          ON CONFLICT (filename) DO UPDATE SET fileData = EXCLUDED.fileData, mimeType = EXCLUDED.mimeType
+        `, baseName, mimeType, buffer, now);
+      } else {
+        await run(`
+          INSERT OR REPLACE INTO file_blobs (filename, mimeType, fileData, createdAt)
+          VALUES (?, ?, ?, ?)
+        `, baseName, mimeType, buffer, now);
+      }
     }
     return true;
   } catch (err) {
@@ -1345,11 +1398,30 @@ async function saveFileBlob(filename, buffer, mimeType = 'application/octet-stre
 async function getFileBlob(filename) {
   try {
     const baseName = path.basename(filename);
-    const row = await get('SELECT mimeType, fileData FROM file_blobs WHERE filename = ?', baseName);
-    if (!row || !row.filedata && !row.fileData) return null;
+    let row;
+    try {
+      row = await get('SELECT mimeType, fileData, original_size, stored_size, compression_method FROM file_blobs WHERE filename = ?', baseName);
+    } catch (_) {
+      row = await get('SELECT mimeType, fileData FROM file_blobs WHERE filename = ?', baseName);
+    }
+    if (!row || (!row.filedata && !row.fileData)) return null;
+    const rawData = Buffer.from(row.filedata || row.fileData);
+    const compressionMethod = row.compression_method || row.compressionMethod || 'none';
+    let fileData = rawData;
+    if (compressionMethod === 'gzip') {
+      try {
+        const { decompressStoredBlobSync } = require('./lib/file-optimizer');
+        fileData = decompressStoredBlobSync(rawData, compressionMethod);
+      } catch (decompErr) {
+        console.error(`[DB Engine]: decompress error for ${filename}:`, decompErr.message);
+      }
+    }
     return {
       mimeType: row.mimetype || row.mimeType || 'application/octet-stream',
-      fileData: Buffer.from(row.filedata || row.fileData)
+      fileData,
+      originalSize: row.original_size ?? row.originalSize ?? fileData.length,
+      storedSize: row.stored_size ?? row.storedSize ?? rawData.length,
+      compressionMethod
     };
   } catch (err) {
     console.error(`[DB Engine]: getFileBlob error for ${filename}:`, err.message);

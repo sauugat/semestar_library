@@ -71,7 +71,7 @@ test('plus2-syllabus-data.json has exact Physics (25), Chemistry (21), and Math 
   assert.equal(chmAppCourse.units[1].hours, '10 TH');
   assert.equal(chmAppCourse.units[1].topics.length, 20);
   assert.equal(chmAppCourse.units[12].hours, '10 TH');
-  assert.equal(chmAppCourse.units[12].topics.length, 22);
+  assert.equal(chmAppCourse.units[12].topics.length, 23);
   assert.equal(chmAppCourse.units[20].hours, '2 TH');
   assert.equal(chmAppCourse.units[20].topics.length, 9);
 

@@ -383,11 +383,32 @@ const { ensureSyllabusProgressSchema } = require('../lib/syllabus-progress');
     assert.match(await plus2TeacherPage.locator('#drawerBody').innerText(), /Chapter 19: Dynamics: Newton's Laws of Motion and Projectile/);
     await plus2TeacherPage.locator('#drawerClose').click();
 
-    // Open Physics drawer, upload a PDF note directly into Chapter 3: Fluid Mechanics
+    // Open Chemistry drawer, verify updated chapter titles and Che. 202 syllabus details
+    await plus2TeacherPage.locator('.course-card-minimal', { hasText: 'Chemistry' }).click();
+    await plus2TeacherPage.locator('#drawerOverlay.open').waitFor();
+    assert.equal(await plus2TeacherPage.locator('.clean-unit-row').count(), 21, 'Chemistry must render all 21 chapters');
+    const chmCh2Row = plus2TeacherPage.locator('.clean-unit-row', { hasText: 'Chapter 2: Ionic Equilibrium: Introduction to Acids and Bases' });
+    await chmCh2Row.locator('.view-syllabus-pill-btn').click();
+    await plus2TeacherPage.locator('#syllabusPopupOverlay.open').waitFor();
+    const chmSylText = await plus2TeacherPage.locator('#syllabusPopupBody').innerText();
+    assert.match(chmSylText, /10 TH/);
+    assert.match(chmSylText, /2\.17\.3 Salts of weak base and strong acid/);
+    await plus2TeacherPage.locator('#syllabusPopupCloseBtn').click();
+    await plus2TeacherPage.locator('#drawerClose').click();
+
+    // Open Physics drawer, verify detailed syllabus on Chapter 1, and upload a PDF note directly into Chapter 3: Fluid Statics
     await plus2TeacherPage.locator('.course-card-minimal', { hasText: 'Physics' }).click();
     await plus2TeacherPage.locator('#drawerOverlay.open').waitFor();
     assert.equal(await plus2TeacherPage.locator('.clean-unit-row').count(), 25, 'Physics must render all 25 chapters');
-    const ch3Row = plus2TeacherPage.locator('.clean-unit-row', { hasText: 'Chapter 3: Fluid Mechanics' });
+    const ch1Row = plus2TeacherPage.locator('.clean-unit-row', { hasText: 'Chapter 1: Rotational Dynamics' });
+    await ch1Row.locator('.view-syllabus-pill-btn').click();
+    await plus2TeacherPage.locator('#syllabusPopupOverlay.open').waitFor();
+    const phySylText = await plus2TeacherPage.locator('#syllabusPopupBody').innerText();
+    assert.match(phySylText, /7 Hours/);
+    assert.match(phySylText, /1\.1 Equation of angular motion/);
+    await plus2TeacherPage.locator('#syllabusPopupCloseBtn').click();
+
+    const ch3Row = plus2TeacherPage.locator('.clean-unit-row', { hasText: 'Chapter 3: Fluid Statics' });
     await ch3Row.locator('.clean-unit-head').click();
     const tmpPdf = path.join(os.tmpdir(), `fluid_${Date.now()}.pdf`);
     fs.writeFileSync(tmpPdf, '%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n');
@@ -406,7 +427,7 @@ const { ensureSyllabusProgressSchema } = require('../lib/syllabus-progress');
     await studentVerifyPage.waitForURL(/plus2\.html/i);
     await studentVerifyPage.locator('.course-card-minimal', { hasText: 'Physics' }).click();
     await studentVerifyPage.locator('#drawerOverlay.open').waitFor();
-    const stuCh3 = studentVerifyPage.locator('.clean-unit-row', { hasText: 'Chapter 3: Fluid Mechanics' });
+    const stuCh3 = studentVerifyPage.locator('.clean-unit-row', { hasText: 'Chapter 3: Fluid Statics' });
     await stuCh3.waitFor();
     if (!(await stuCh3.evaluate(el => el.classList.contains('open')))) {
       await stuCh3.locator('.clean-unit-head').click();

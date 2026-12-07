@@ -32,12 +32,48 @@ test('plus2-syllabus-data.json has exact Physics (25), Chemistry (21), and Math 
   const phyUnits = SyllabusHelper.parseCourseUnits(physics.contents);
   const chmUnits = SyllabusHelper.parseCourseUnits(chemistry.contents);
   assert.equal(phyUnits.length, 25);
-  assert.equal(phyUnits[0].title, 'Rotational Dynamics and Oscillatory Motion');
+  assert.equal(phyUnits[0].title, 'Rotational Dynamics');
+  assert.equal(phyUnits[2].title, 'Fluid Statics');
+  assert.equal(phyUnits[6].title, 'Mechanical Waves');
+  assert.equal(phyUnits[7].title, 'Wave in Pipes and Strings');
+  assert.equal(phyUnits[8].title, 'Acoustic Phenomena');
+  assert.equal(phyUnits[10].title, 'Interference');
+  assert.equal(phyUnits[12].title, 'Polarization');
+  assert.equal(phyUnits[14].title, 'Thermoelectric Effects');
+  assert.equal(phyUnits[15].title, 'Magnetic Field');
+  assert.equal(phyUnits[18].title, 'Alternating Currents');
   assert.equal(phyUnits[24].title, 'Recent Trends in Physics');
+
+  const phyAppUnits = data.appData.semesters[0].courses[0].units;
+  assert.equal(phyAppUnits.length, 25);
+  assert.equal(phyAppUnits[0].hours, '7 Hours');
+  assert.equal(phyAppUnits[0].topics.length, 7);
+  assert.equal(phyAppUnits[2].hours, '9 Hours');
+  assert.equal(phyAppUnits[2].topics.length, 8);
+  assert.match(phyAppUnits[24].topics[2], /Gorkha Earthquake 2015/);
+  assert.match(phyAppUnits[24].topics[3], /25\.2 Gravitational Wave/);
 
   assert.equal(chmUnits.length, 21);
   assert.equal(chmUnits[0].title, 'Volumetric Analysis');
+  assert.equal(chmUnits[1].title, 'Ionic Equilibrium: Introduction to Acids and Bases');
+  assert.equal(chmUnits[3].title, 'Thermodynamics');
+  assert.equal(chmUnits[6].title, 'Studies of Heavy Metals');
+  assert.equal(chmUnits[10].title, 'Phenols');
+  assert.equal(chmUnits[13].title, 'Carboxylic Acid and its Derivatives');
+  assert.equal(chmUnits[14].title, 'Nitro Compounds');
+  assert.equal(chmUnits[17].title, 'Chemistry in the Service of Mankind');
   assert.equal(chmUnits[20].title, 'Nuclear Chemistry and Applications of Radioactivity');
+
+  const chmAppCourse = data.appData.semesters[0].courses[1];
+  assert.equal(chmAppCourse.units.length, 21);
+  assert.equal(chmAppCourse.units[0].hours, '8 TH');
+  assert.equal(chmAppCourse.units[0].topics.length, 7);
+  assert.equal(chmAppCourse.units[1].hours, '10 TH');
+  assert.equal(chmAppCourse.units[1].topics.length, 20);
+  assert.equal(chmAppCourse.units[12].hours, '10 TH');
+  assert.equal(chmAppCourse.units[12].topics.length, 22);
+  assert.equal(chmAppCourse.units[20].hours, '2 TH');
+  assert.equal(chmAppCourse.units[20].topics.length, 9);
 
   assert.equal(math.drawerChapters.length, 19);
   assert.equal(math.drawerChapters[0].title, 'Permutation & Combination');
@@ -110,10 +146,10 @@ test('+2 routes, upload permissions, and BIT vs +2 note isolation work end-to-en
   // Teacher uploads Physics note in +2 even though teacher_subjects only has BIT BCT111
   const formPhy = new FormData();
   formPhy.append('files', new Blob(['fluid mechanics notes'], { type: 'application/pdf' }), 'fluid_mechanics.pdf');
-  formPhy.append('title', 'Fluid Mechanics Ch 3');
+  formPhy.append('title', 'Fluid Statics Ch 3');
   formPhy.append('semester', '+2');
   formPhy.append('subject', 'Physics');
-  formPhy.append('chapter', 'Chapter 3: Fluid Mechanics');
+  formPhy.append('chapter', 'Chapter 3: Fluid Statics');
   const upPhy = await fetch(`${baseUrl}/api/files/upload`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${teacherToken}` },
@@ -177,7 +213,7 @@ test('+2 routes, upload permissions, and BIT vs +2 note isolation work end-to-en
   const patchRes = await fetch(`${baseUrl}/api/files/${phyFileId}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${teacherToken}` },
-    body: JSON.stringify({ title: 'Fluid Mechanics Renamed' })
+    body: JSON.stringify({ title: 'Fluid Statics Renamed' })
   });
   assert.equal(patchRes.status, 200);
 

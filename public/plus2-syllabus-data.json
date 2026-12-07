@@ -15,13 +15,13 @@
           "code": "PHY12",
           "title": "Physics",
           "credit": "25 Chapters",
-          "contents": "Chapter 1: Rotational Dynamics and Oscillatory Motion\nChapter 2: Periodic Motion\nChapter 3: Fluid Mechanics\nChapter 4: First Law of Thermodynamics\nChapter 5: Second Law of Thermodynamics\nChapter 6: Wave Motion\nChapter 7: Mechanical Wave\nChapter 8: Waves in Pipes and Strings\nChapter 9: Acoustic Phenomenon\nChapter 10: Nature and Propagation of Light\nChapter 11: Interference of Light\nChapter 12: Diffraction\nChapter 13: Polarisation\nChapter 14: Electrical Circuits\nChapter 15: Thermoelectric Effect\nChapter 16: Magnetic Fields\nChapter 17: Magnetic Properties of Materials\nChapter 18: Electromagnetic Induction\nChapter 19: Alternating Current\nChapter 20: Electrons\nChapter 21: Photons\nChapter 22: Semiconductor Devices\nChapter 23: Quantization of Energy\nChapter 24: Radioactivity and Nuclear Reaction\nChapter 25: Recent Trends in Physics"
+          "contents": "Chapter 1: Rotational Dynamics\nChapter 2: Periodic Motion\nChapter 3: Fluid Statics\nChapter 4: First Law of Thermodynamics\nChapter 5: Second Law of Thermodynamics\nChapter 6: Wave Motion\nChapter 7: Mechanical Waves\nChapter 8: Wave in Pipes and Strings\nChapter 9: Acoustic Phenomena\nChapter 10: Nature and Propagation of Light\nChapter 11: Interference\nChapter 12: Diffraction\nChapter 13: Polarization\nChapter 14: Electrical Circuits\nChapter 15: Thermoelectric Effects\nChapter 16: Magnetic Field\nChapter 17: Magnetic Properties of Materials\nChapter 18: Electromagnetic Induction\nChapter 19: Alternating Currents\nChapter 20: Electrons\nChapter 21: Photons\nChapter 22: Semiconductor Devices\nChapter 23: Quantization of Energy\nChapter 24: Radioactivity and Nuclear Reaction\nChapter 25: Recent Trends in Physics"
         },
         {
           "code": "CHM12",
           "title": "Chemistry",
-          "credit": "21 Chapters",
-          "contents": "Chapter 1: Volumetric Analysis\nChapter 2: Ionic Equilibrium\nChapter 3: Chemical Kinetics\nChapter 4: Chemical Thermodynamics\nChapter 5: Electrochemistry\nChapter 6: Transition Metals\nChapter 7: Study of Heavy Metals\nChapter 8: Haloalkanes\nChapter 9: Haloarenes\nChapter 10: Alcohols\nChapter 11: Phenol\nChapter 12: Ethers\nChapter 13: Aldehydes and Ketones\nChapter 14: Carboxylic Acids and Their Derivatives\nChapter 15: Nitro-compounds\nChapter 16: Amines\nChapter 17: Organometallic Compounds\nChapter 18: Chemistry in the Service to Mankind\nChapter 19: Cement\nChapter 20: Paper and Pulp\nChapter 21: Nuclear Chemistry and Applications of Radioactivity"
+          "credit": "5 Credits · 21 Chapters",
+          "contents": "Chapter 1: Volumetric Analysis\nChapter 2: Ionic Equilibrium: Introduction to Acids and Bases\nChapter 3: Chemical Kinetics\nChapter 4: Thermodynamics\nChapter 5: Electrochemistry\nChapter 6: Transition Metals\nChapter 7: Studies of Heavy Metals\nChapter 8: Haloalkanes\nChapter 9: Haloarenes\nChapter 10: Alcohols\nChapter 11: Phenols\nChapter 12: Ethers\nChapter 13: Aldehydes and Ketones\nChapter 14: Carboxylic Acid and its Derivatives\nChapter 15: Nitro Compounds\nChapter 16: Amines\nChapter 17: Organometallic Compounds\nChapter 18: Chemistry in the Service of Mankind\nChapter 19: Cement\nChapter 20: Paper and Pulp\nChapter 21: Nuclear Chemistry and Applications of Radioactivity"
         },
         {
           "code": "MAT12",
@@ -70,64 +70,698 @@
             "credit": 25,
             "creditDisplay": "25 Chapters",
             "nature": "Class 12 Science (+2)",
-            "totalHours": "",
+            "totalHours": "128 Hours",
             "units": [
-              { "unitNumber": 1, "title": "Rotational Dynamics and Oscillatory Motion", "topics": ["1. Rotational Dynamics and Oscillatory Motion"] },
-              { "unitNumber": 2, "title": "Periodic Motion", "topics": ["2. Periodic Motion"] },
-              { "unitNumber": 3, "title": "Fluid Mechanics", "topics": ["3. Fluid Mechanics"] },
-              { "unitNumber": 4, "title": "First Law of Thermodynamics", "topics": ["4. First Law of Thermodynamics"] },
-              { "unitNumber": 5, "title": "Second Law of Thermodynamics", "topics": ["5. Second Law of Thermodynamics"] },
-              { "unitNumber": 6, "title": "Wave Motion", "topics": ["6. Wave Motion"] },
-              { "unitNumber": 7, "title": "Mechanical Wave", "topics": ["7. Mechanical Wave"] },
-              { "unitNumber": 8, "title": "Waves in Pipes and Strings", "topics": ["8. Waves in Pipes and Strings"] },
-              { "unitNumber": 9, "title": "Acoustic Phenomenon", "topics": ["9. Acoustic Phenomenon"] },
-              { "unitNumber": 10, "title": "Nature and Propagation of Light", "topics": ["10. Nature and Propagation of Light"] },
-              { "unitNumber": 11, "title": "Interference of Light", "topics": ["11. Interference of Light"] },
-              { "unitNumber": 12, "title": "Diffraction", "topics": ["12. Diffraction"] },
-              { "unitNumber": 13, "title": "Polarisation", "topics": ["13. Polarisation"] },
-              { "unitNumber": 14, "title": "Electrical Circuits", "topics": ["14. Electrical Circuits"] },
-              { "unitNumber": 15, "title": "Thermoelectric Effect", "topics": ["15. Thermoelectric Effect"] },
-              { "unitNumber": 16, "title": "Magnetic Fields", "topics": ["16. Magnetic Fields"] },
-              { "unitNumber": 17, "title": "Magnetic Properties of Materials", "topics": ["17. Magnetic Properties of Materials"] },
-              { "unitNumber": 18, "title": "Electromagnetic Induction", "topics": ["18. Electromagnetic Induction"] },
-              { "unitNumber": 19, "title": "Alternating Current", "topics": ["19. Alternating Current"] },
-              { "unitNumber": 20, "title": "Electrons", "topics": ["20. Electrons"] },
-              { "unitNumber": 21, "title": "Photons", "topics": ["21. Photons"] },
-              { "unitNumber": 22, "title": "Semiconductor Devices", "topics": ["22. Semiconductor Devices"] },
-              { "unitNumber": 23, "title": "Quantization of Energy", "topics": ["23. Quantization of Energy"] },
-              { "unitNumber": 24, "title": "Radioactivity and Nuclear Reaction", "topics": ["24. Radioactivity and Nuclear Reaction"] },
-              { "unitNumber": 25, "title": "Recent Trends in Physics", "topics": ["25. Recent Trends in Physics"] }
+              {
+                "unitNumber": 1,
+                "title": "Rotational Dynamics",
+                "hours": "7 Hours",
+                "topics": [
+                  "1.1 Equation of angular motion, Relation between linear and angular kinematics",
+                  "1.2 Kinetic energy of rotation of rigid body",
+                  "1.3 Moment of inertia; Radius of gyration",
+                  "1.4 Moment of inertia of a uniform rod",
+                  "1.5 Torque and angular acceleration for a rigid body",
+                  "1.6 Work and power in rotational motion",
+                  "1.7 Angular momentum, conservation of angular momentum."
+                ]
+              },
+              {
+                "unitNumber": 2,
+                "title": "Periodic Motion",
+                "hours": "6 Hours",
+                "topics": [
+                  "2.1 Equation of simple harmonic motion (SHM)",
+                  "2.2 Energy in SHM",
+                  "2.3 Application of SHM: vertical oscillation of mass suspended from coiled spring",
+                  "2.4 Angular SHM, simple pendulum",
+                  "2.5 Oscillatory motion: Damped oscillation, Forced oscillation and resonance."
+                ]
+              },
+              {
+                "unitNumber": 3,
+                "title": "Fluid Statics",
+                "hours": "9 Hours",
+                "topics": [
+                  "3.1 Fluid statics: Pressure in a fluid; Buoyancy",
+                  "3.2 Surface tension: Theory of surface tension; Surface energy",
+                  "3.3 Angle of contact, capillarity and its applications",
+                  "3.4 Fluid Dynamics: Newton's formula for viscosity in a liquid; Coefficient of viscosity",
+                  "3.5 Poiseuille's formula and its application",
+                  "3.6 Stokes law and its applications",
+                  "3.7 Equation of continuity and its applications",
+                  "3.8 Bernoulli's equation and its applications."
+                ]
+              },
+              {
+                "unitNumber": 4,
+                "title": "First Law of Thermodynamics",
+                "hours": "6 Hours",
+                "topics": [
+                  "4.1 Thermodynamic systems",
+                  "4.2 Work done during volume change",
+                  "4.3 Heat and work; Internal energy and First law of thermodynamics",
+                  "4.4 Thermodynamic processes: Adiabatic, isochoric, isothermal and isobaric",
+                  "4.5 Heat capacities of an ideal gas at constant pressure and volume and relation between them",
+                  "4.6 Isothermal and Adiabatic processes for an ideal gas."
+                ]
+              },
+              {
+                "unitNumber": 5,
+                "title": "Second Law of Thermodynamics",
+                "hours": "6 Hours",
+                "topics": [
+                  "5.1 Thermodynamic systems and direction of thermodynamic processes",
+                  "5.2 Second law of thermodynamics",
+                  "5.3 Heat engines",
+                  "5.4 Internal combustion engines: Otto cycle, Diesel cycle; Carnot cycle",
+                  "5.5 Refrigerator",
+                  "5.6 Entropy and disorder (introduction only)"
+                ]
+              },
+              {
+                "unitNumber": 6,
+                "title": "Wave Motion",
+                "hours": "2 Hours",
+                "topics": [
+                  "6.1 Progressive waves",
+                  "6.2 Mathematical description of a wave",
+                  "6.3 Stationary waves"
+                ]
+              },
+              {
+                "unitNumber": 7,
+                "title": "Mechanical Waves",
+                "hours": "4 Hours",
+                "topics": [
+                  "7.1 Speed of wave motion; Velocity of sound in solid and liquid",
+                  "7.2 Velocity of sound in gas",
+                  "7.3 Laplace's correction",
+                  "7.4 Effect of temperature, pressure, humidity on velocity of sound."
+                ]
+              },
+              {
+                "unitNumber": 8,
+                "title": "Wave in Pipes and Strings",
+                "hours": "4 Hours",
+                "topics": [
+                  "8.1 Stationary waves in closed and open pipes",
+                  "8.2 Harmonics and overtones in closed and open organ pipes",
+                  "8.3 End correction in pipes",
+                  "8.4 Velocity of transverse waves along a stretched string",
+                  "8.5 Vibration of string and overtones",
+                  "8.6 Laws of vibration of fixed string."
+                ]
+              },
+              {
+                "unitNumber": 9,
+                "title": "Acoustic Phenomena",
+                "hours": "5 Hours",
+                "topics": [
+                  "9.1 Sound waves: Pressure amplitude",
+                  "9.2 Characteristics of sound: Intensity; loudness, quality and pitch",
+                  "9.3 Doppler's effect."
+                ]
+              },
+              {
+                "unitNumber": 10,
+                "title": "Nature and Propagation of Light",
+                "hours": "3 Hours",
+                "topics": [
+                  "10.1 Huygen's principle",
+                  "10.2 Reflection and Refraction according to wave theory"
+                ]
+              },
+              {
+                "unitNumber": 11,
+                "title": "Interference",
+                "hours": "2 Hours",
+                "topics": [
+                  "11.1 Phenomenon of Interferences: Coherent sources",
+                  "11.2 Young's double slit experiment."
+                ]
+              },
+              {
+                "unitNumber": 12,
+                "title": "Diffraction",
+                "hours": "3 Hours",
+                "topics": [
+                  "12.1 Diffraction from a single slit",
+                  "12.2 Diffraction pattern of image; Diffraction grating",
+                  "12.3 Resolving power of optical instruments."
+                ]
+              },
+              {
+                "unitNumber": 13,
+                "title": "Polarization",
+                "hours": "3 Hours",
+                "topics": [
+                  "13.1 Phenomenon of polarization",
+                  "13.2 Brewster's law; transverse nature of light",
+                  "13.3 Polaroid."
+                ]
+              },
+              {
+                "unitNumber": 14,
+                "title": "Electrical Circuits",
+                "hours": "6 Hours",
+                "topics": [
+                  "14.1 Kirchhoff's law",
+                  "14.2 Wheatstone bridge circuit; Meter bridge",
+                  "14.3 Potentiometer: Comparison of e.m.f., measurement of internal resistances of a cell",
+                  "14.4 Super conductors; Perfect conductors",
+                  "14.5 Conversion of galvanometer into voltmeter and ammeter; Ohmmeter",
+                  "14.6 Joule's law"
+                ]
+              },
+              {
+                "unitNumber": 15,
+                "title": "Thermoelectric Effects",
+                "hours": "3 Hours",
+                "topics": [
+                  "15.1 Seebeck effect; Thermocouples",
+                  "15.2 Peltier effect: Variation of thermoelectric e.m.f. with temperature; Thermopile"
+                ]
+              },
+              {
+                "unitNumber": 16,
+                "title": "Magnetic Field",
+                "hours": "9 Hours",
+                "topics": [
+                  "16.1 Magnetic field lines and magnetic flux; Oersted's experiment",
+                  "16.2 Force on moving charge; Force on a conductor",
+                  "16.3 Force and Torque on rectangular coil, Moving coil galvanometer",
+                  "16.4 Hall effect",
+                  "16.5 Magnetic field of a moving charge",
+                  "16.6 Biot and Savart law and its application to (i) a circular coil (ii) a long straight conductor (iii) a long solenoid",
+                  "16.7 Ampere's law and its applications to (i) a long straight conductor (ii) a straight solenoid (iii) a toroidal solenoid",
+                  "16.8 Force between two parallel conductors carrying current- definition of ampere"
+                ]
+              },
+              {
+                "unitNumber": 17,
+                "title": "Magnetic Properties of Materials",
+                "hours": "5 Hours",
+                "topics": [
+                  "17.1 Magnetic field lines and magnetic flux",
+                  "17.2 Flux density in magnetic material; Relative permeability; Susceptibility",
+                  "17.3 Hysteresis",
+                  "17.4 Dia-, para- and ferro-magnetic materials."
+                ]
+              },
+              {
+                "unitNumber": 18,
+                "title": "Electromagnetic Induction",
+                "hours": "6 Hours",
+                "topics": [
+                  "18.1 Faraday's laws; Induced electric fields",
+                  "18.2 Lenz's law, Motional electromotive force",
+                  "18.3 A.C. generators, Eddy currents",
+                  "18.4 Self-inductance and mutual inductance",
+                  "18.5 Energy stored in an inductor",
+                  "18.6 Transformer."
+                ]
+              },
+              {
+                "unitNumber": 19,
+                "title": "Alternating Currents",
+                "hours": "6 Hours",
+                "topics": [
+                  "19.1 Peak and rms value of AC current and voltage",
+                  "19.2 AC through a resistor, a capacitor and an inductor",
+                  "19.3 Phasor diagram",
+                  "19.4 Series circuits containing combination of resistance, capacitance and inductance",
+                  "19.5 Series resonance, quality factor",
+                  "19.6 Power in AC circuits: power factor"
+                ]
+              },
+              {
+                "unitNumber": 20,
+                "title": "Electrons",
+                "hours": "4 Hours",
+                "topics": [
+                  "20.1 Millikan's oil drop experiment,",
+                  "20.2 Motion of electron beam in electric and magnetic fields",
+                  "20.3 Thomson's experiment to determine specific charge of electrons"
+                ]
+              },
+              {
+                "unitNumber": 21,
+                "title": "Photons",
+                "hours": "3 Hours",
+                "topics": [
+                  "21.1 Quantum nature of radiation",
+                  "21.2 Einstein's photoelectric equation; Stopping potential",
+                  "21.3 Measurement of Planck's constant"
+                ]
+              },
+              {
+                "unitNumber": 22,
+                "title": "Semiconductor Devices",
+                "hours": "6 Hours",
+                "topics": [
+                  "22.1 P-N Junction",
+                  "22.2 Semiconductor diode: Characteristics in forward and reverse bias",
+                  "22.3 Full wave rectification",
+                  "22.4 Logic gates; NOT, OR, AND, NAND and NOR."
+                ]
+              },
+              {
+                "unitNumber": 23,
+                "title": "Quantization of Energy",
+                "hours": "8 Hours",
+                "topics": [
+                  "23.1 Bohr's theory of hydrogen atom",
+                  "23.2 Spectral series; Excitation and ionization potentials",
+                  "23.3 Energy level; Emission and absorption spectra",
+                  "23.4 De Broglie Theory; Duality",
+                  "23.5 Uncertainty principle",
+                  "23.6 X-rays: Nature and production; uses",
+                  "23.7 X-rays diffraction, Bragg's law."
+                ]
+              },
+              {
+                "unitNumber": 24,
+                "title": "Radioactivity and Nuclear Reaction",
+                "hours": "6 Hours",
+                "topics": [
+                  "24.1 Alpha-particles; Beta-particles, Gamma rays",
+                  "24.2 Laws of radioactive disintegration",
+                  "24.3 Half-life, mean-life and decay constant",
+                  "24.4 Geiger-Muller Tube",
+                  "24.5 Carbon dating",
+                  "24.6 Medical use of nuclear radiation and possible health hazard."
+                ]
+              },
+              {
+                "unitNumber": 25,
+                "title": "Recent Trends in Physics",
+                "hours": "6 Hours",
+                "topics": [
+                  "Seismology — 25.1 Surface waves: Rayleigh and Love waves",
+                  "Seismology — Internal waves: S and P-waves",
+                  "Seismology — Wave patterns of Gorkha Earthquake 2015",
+                  "25.2 Gravitational Wave, Nanotechnology, Higgs Boson"
+                ]
+              }
             ]
           },
           {
             "code": "CHM12",
             "title": "Chemistry",
-            "credit": 21,
-            "creditDisplay": "21 Chapters",
-            "nature": "Class 12 Science (+2)",
-            "totalHours": "",
+            "credit": 5,
+            "creditDisplay": "5 Credits · 21 Chapters",
+            "nature": "Subject Code: Che. 202 · Class 12 Science (+2)",
+            "totalHours": "160 Working Hours (Theory: 128 TH | Practical: 32 TH)",
             "units": [
-              { "unitNumber": 1, "title": "Volumetric Analysis", "topics": ["1. Volumetric Analysis"] },
-              { "unitNumber": 2, "title": "Ionic Equilibrium", "topics": ["2. Ionic Equilibrium"] },
-              { "unitNumber": 3, "title": "Chemical Kinetics", "topics": ["3. Chemical Kinetics"] },
-              { "unitNumber": 4, "title": "Chemical Thermodynamics", "topics": ["4. Chemical Thermodynamics"] },
-              { "unitNumber": 5, "title": "Electrochemistry", "topics": ["5. Electrochemistry"] },
-              { "unitNumber": 6, "title": "Transition Metals", "topics": ["6. Transition Metals"] },
-              { "unitNumber": 7, "title": "Study of Heavy Metals", "topics": ["7. Study of Heavy Metals"] },
-              { "unitNumber": 8, "title": "Haloalkanes", "topics": ["8. Haloalkanes"] },
-              { "unitNumber": 9, "title": "Haloarenes", "topics": ["9. Haloarenes"] },
-              { "unitNumber": 10, "title": "Alcohols", "topics": ["10. Alcohols"] },
-              { "unitNumber": 11, "title": "Phenol", "topics": ["11. Phenol"] },
-              { "unitNumber": 12, "title": "Ethers", "topics": ["12. Ethers"] },
-              { "unitNumber": 13, "title": "Aldehydes and Ketones", "topics": ["13. Aldehydes and Ketones"] },
-              { "unitNumber": 14, "title": "Carboxylic Acids and Their Derivatives", "topics": ["14. Carboxylic Acids and Their Derivatives"] },
-              { "unitNumber": 15, "title": "Nitro-compounds", "topics": ["15. Nitro-compounds"] },
-              { "unitNumber": 16, "title": "Amines", "topics": ["16. Amines"] },
-              { "unitNumber": 17, "title": "Organometallic Compounds", "topics": ["17. Organometallic Compounds"] },
-              { "unitNumber": 18, "title": "Chemistry in the Service to Mankind", "topics": ["18. Chemistry in the Service to Mankind"] },
-              { "unitNumber": 19, "title": "Cement", "topics": ["19. Cement"] },
-              { "unitNumber": 20, "title": "Paper and Pulp", "topics": ["20. Paper and Pulp"] },
-              { "unitNumber": 21, "title": "Nuclear Chemistry and Applications of Radioactivity", "topics": ["21. Nuclear Chemistry and Applications of Radioactivity"] }
+              {
+                "unitNumber": 1,
+                "title": "Volumetric Analysis",
+                "hours": "8 TH",
+                "topics": [
+                  "1.1 Introduction to gravimetric analysis, volumetric analysis and equivalent weight",
+                  "1.2 Relationship between equivalent weight, atomic weight and valency",
+                  "1.3 Equivalent weight of compounds (acid, base, salt, oxidizing and reducing agents)",
+                  "1.4 Concentration of solution and its units in terms of: Percentage, g/L, molarity, molality, normality and formality, ppm and ppb",
+                  "1.5 Primary and secondary standard substances",
+                  "1.6 Law of equivalence and normality equation",
+                  "1.7 Titration and its types: Acid-base titration, redox titration (related numerical problems)"
+                ]
+              },
+              {
+                "unitNumber": 2,
+                "title": "Ionic Equilibrium: Introduction to Acids and Bases",
+                "hours": "10 TH",
+                "topics": [
+                  "2.1 Limitation of Arrhenius concepts of acids and bases",
+                  "2.2 Bronsted-Lowry definition of acids and bases",
+                  "2.3 Relative strength of acids and bases",
+                  "2.4 Conjugate acid-base pairs",
+                  "2.5 Lewis definition of acids and bases",
+                  "2.6 Ionization of weak electrolyte (Ostwald's dilution law)",
+                  "2.7 Ionic product of water (Kw)",
+                  "2.8 Dissociation constant of acid and base (Ka & Kb)",
+                  "2.9 Concept of pKa and pKb",
+                  "2.10 pH value: pH of strong and weak acids, pH of strong and weak bases",
+                  "2.11 Solubility and solubility product principle",
+                  "2.12 Common ion effect",
+                  "2.13 Application of solubility product principle and common ion effect in precipitation reactions",
+                  "2.14 Buffer solution and its application",
+                  "2.15 Indicators and selection of indicators in acid-base titration",
+                  "2.16 Types of salts: Acidic salts, basic salts, simple salts, complex salts (introduction and examples)",
+                  "2.17 Hydrolysis of salts",
+                  "2.17.1 Salts of strong acid and strong base",
+                  "2.17.2 Salts of weak acid and strong base",
+                  "2.17.3 Salts of weak base and strong acid (solving related numerical problems)"
+                ]
+              },
+              {
+                "unitNumber": 3,
+                "title": "Chemical Kinetics",
+                "hours": "7 TH",
+                "topics": [
+                  "3.1 Introduction",
+                  "3.2 Rate of reactions: Average and instantaneous rate of reactions",
+                  "3.3 Rate law and its expressions",
+                  "3.4 Rate constant and its unit and significance",
+                  "3.5 Order and molecularity",
+                  "3.6 Integrated rate equation for zero and first order reaction",
+                  "3.7 Half-life of zero and first order reactions",
+                  "3.8 Collision theory, concept of activation energy and activated complex",
+                  "3.9 Factors affecting rate of reactions: Effect of concentration, temperature (Arrhenius Equation) and effect of catalyst (energy profile diagram). Catalysis and types of catalysis: homogeneous, heterogeneous and enzyme catalysis (solving related numerical problems based on rate, rate constant and order of zero and first order reactions)"
+                ]
+              },
+              {
+                "unitNumber": 4,
+                "title": "Thermodynamics",
+                "hours": "8 TH",
+                "topics": [
+                  "4.1 Introduction",
+                  "4.2 Energy in chemical reactions",
+                  "4.3 Internal energy",
+                  "4.4 First law of thermodynamics",
+                  "4.5 Enthalpy and enthalpy changes: Endothermic and exothermic processes",
+                  "4.6 Enthalpy of reaction, enthalpy of solution, enthalpy of formation, enthalpy of combustion",
+                  "4.7 Laws of thermochemistry (Laplace Law and Hess's law)",
+                  "4.8 Entropy and spontaneity",
+                  "4.9 Second law of thermodynamics",
+                  "4.10 Gibbs' free energy and prediction of spontaneity",
+                  "4.11 Relationship between ΔG and equilibrium constant (Solving related numerical problems)"
+                ]
+              },
+              {
+                "unitNumber": 5,
+                "title": "Electrochemistry",
+                "hours": "7 TH",
+                "topics": [
+                  "5.1 Electrode potential and standard electrode potential",
+                  "5.2 Types of electrodes: Standard hydrogen electrode and calomel electrodes",
+                  "5.3 Electrochemical series and its applications",
+                  "5.4 Voltaic cell: Zn-Cu cell, Ag-Cu cell",
+                  "5.5 Cell potential and standard cell potential",
+                  "5.6 Relationship between cell potential and free energy",
+                  "5.7 Commercial batteries and fuel cells (hydrogen/oxygen)"
+                ]
+              },
+              {
+                "unitNumber": 6,
+                "title": "Transition Metals",
+                "hours": "5 TH",
+                "topics": [
+                  "6.1 Introduction",
+                  "6.1.1 Characteristics of transition metals",
+                  "6.1.2 Oxidation states of transition metals",
+                  "6.1.3 Complex ions and metal complexes",
+                  "6.1.4 Shapes of complex ions",
+                  "6.1.5 d-orbitals in complex ions (simple explanation by crystal field theory) for octahedral complex",
+                  "6.1.6 Reasons for the colour of transition metal compounds",
+                  "6.1.7 Catalytic properties of transition metals"
+                ]
+              },
+              {
+                "unitNumber": 7,
+                "title": "Studies of Heavy Metals",
+                "hours": "15 TH",
+                "topics": [
+                  "7.1 Copper",
+                  "7.1.1 Occurrence and extraction of copper from copper pyrite",
+                  "7.1.2 Properties (with air, acids, aqueous ammonia and metal ions) and uses of copper",
+                  "7.1.3 Chemistry (preparation, properties and uses) of blue vitriol",
+                  "7.1.4 Other compounds of copper (red oxide and black oxide of copper) formula and uses only",
+                  "7.2 Zinc",
+                  "7.2.1 Occurrence and extraction of zinc from zinc blende",
+                  "7.2.2 Properties (with air, acid, alkali, displacement reaction) and uses of zinc",
+                  "7.2.3 Chemistry (preparation, properties and uses) of white vitriol",
+                  "7.3 Mercury",
+                  "7.3.1 Occurrence and extraction of mercury from cinnabar",
+                  "7.3.2 Properties of mercury",
+                  "7.3.3 Chemistry (preparation, properties and uses) of calomel and corrosive sublimate",
+                  "7.4 Iron",
+                  "7.4.1 Occurrence and extraction of iron",
+                  "7.4.2 Properties and uses of iron",
+                  "7.4.3 Manufacture of steel by Basic Oxygen Method and Open Hearth Process",
+                  "7.4.4 Corrosion of iron and its prevention",
+                  "7.5 Silver",
+                  "7.5.1 Occurrence and extraction of silver by cyanide process",
+                  "7.5.2 Preparation and uses of silver chloride and silver nitrate"
+                ]
+              },
+              {
+                "unitNumber": 8,
+                "title": "Haloalkanes",
+                "hours": "8 TH",
+                "topics": [
+                  "8.1 Introduction",
+                  "8.2 Nomenclature, isomerism and classification of monohaloalkanes",
+                  "8.3 Preparation of monohaloalkanes from alkanes, alkenes and alcohols",
+                  "8.4 Physical properties of monohaloalkanes",
+                  "8.5 Chemical properties, substitution reactions SN¹ and SN² reactions (basic concept only)",
+                  "8.6 Formation of alcohol, nitrile, amine, ether, thioether, carbylamines, nitrite and nitro alkane using haloalkanes",
+                  "8.7 Elimination reaction (dehydrohalogenation - Saytzeff's rule), Reduction reactions, Wurtz reaction",
+                  "8.8 Preparation of trichloromethane from ethanol and propanone",
+                  "8.9 Chemical properties of trichloromethane: oxidation, reduction, action on silver powder, conc. nitric acid, propanone, and aqueous alkali"
+                ]
+              },
+              {
+                "unitNumber": 9,
+                "title": "Haloarenes",
+                "hours": "3 TH",
+                "topics": [
+                  "9.1 Introduction",
+                  "9.2 Nomenclature and isomerism of haloarenes",
+                  "9.3 Preparation of chlorobenzene from benzene and benzene diazonium chloride",
+                  "9.4 Physical properties",
+                  "9.5 Chemical properties",
+                  "9.5.1 Low reactivity of haloarenes as compared to haloalkanes in terms of nucleophilic substitution reaction",
+                  "9.5.2 Reduction of chlorobenzene",
+                  "9.5.3 Electrophilic substitution reactions",
+                  "9.5.4 Action with Na (Fittig and Wurtz-Fittig reaction)",
+                  "9.5.5 Action with chloral",
+                  "9.6 Uses of haloarenes"
+                ]
+              },
+              {
+                "unitNumber": 10,
+                "title": "Alcohols",
+                "hours": "7 TH",
+                "topics": [
+                  "10.1 Introduction",
+                  "10.2 Nomenclature, isomerism and classification of monohydric alcohol",
+                  "10.3 Distinction of primary, secondary and tertiary alcohols by Victor Meyer's Method",
+                  "10.4 Preparation of monohydric alcohols from haloalkane, primary amines, and esters",
+                  "10.5 Industrial preparation of alcohol from: oxo process, hydroboration-oxidation of ethene & fermentation of sugar",
+                  "10.6 Definition of common terms: Absolute alcohol, power alcohol, denatured alcohol (methylated spirit), rectified spirit; alcoholic beverage",
+                  "10.7 Physical properties of monohydric alcohols",
+                  "10.8 Chemical properties of monohydric alcohols",
+                  "10.8.1 Reaction with HX, PX₃, PCl₅, SOCl₂",
+                  "10.8.2 Action with reactive metals like Na, K, Li",
+                  "10.8.3 Dehydration of alcohols",
+                  "10.8.4 Oxidation of primary, secondary and tertiary alcohol with mild oxidizing agents like acidified KMnO₄ or K₂Cr₂O₇",
+                  "10.8.5 Catalytic dehydrogenation of 1° and 2° alcohol and dehydration of 3° alcohol",
+                  "10.8.6 Esterification reaction",
+                  "10.8.7 Test of ethanol"
+                ]
+              },
+              {
+                "unitNumber": 11,
+                "title": "Phenols",
+                "hours": "4 TH",
+                "topics": [
+                  "11.1 Introduction and nomenclature",
+                  "11.2 Preparation of phenol from (i) chlorobenzene, (ii) diazonium salt, and (iii) benzene sulphonic acid",
+                  "11.3 Physical properties of phenol",
+                  "11.4 Chemical properties",
+                  "11.4.1 Acidic nature of phenol (comparison with alcohol and water)",
+                  "11.4.2 Action with NH₃, Zn, Na, benzene diazonium chloride and phthalic anhydride",
+                  "11.4.3 Acylation reaction, Kolbe's reaction, Reimer-Tiemann's reaction",
+                  "11.4.4 Electrophilic substitution: nitration, sulphonation, bromination and Friedel-Crafts alkylation",
+                  "11.5 Test of phenol: (FeCl₃ test, aq. Bromine test & Liebermann test)",
+                  "11.6 Uses of phenol"
+                ]
+              },
+              {
+                "unitNumber": 12,
+                "title": "Ethers",
+                "hours": "2 TH",
+                "topics": [
+                  "12.1 Introduction",
+                  "12.2 Nomenclature, classification and isomerism of ethers",
+                  "12.3 Preparation of aliphatic and aromatic ethers from Williamson's synthesis",
+                  "12.4 Physical properties of ether",
+                  "12.5 Chemical properties of ethoxyethane: action with HI, Conc. HCl, Conc. H₂SO₄, air and Cl₂",
+                  "12.6 Uses of ethers"
+                ]
+              },
+              {
+                "unitNumber": 13,
+                "title": "Aldehydes and Ketones",
+                "hours": "10 TH",
+                "topics": [
+                  "13.1 Aliphatic aldehydes and ketones",
+                  "13.1.1 Introduction, nomenclature and isomerism",
+                  "13.1.2 Preparation of aldehydes and ketones from: Dehydrogenation and oxidation of alcohol, Ozonolysis of alkenes, Acid chloride, Gem dihaloalkane, Catalytic hydration of alkynes",
+                  "13.1.3 Physical properties of aldehydes and ketones",
+                  "13.1.4 Chemical properties",
+                  "13.1.4.1 Structure and nature of carbonyl group",
+                  "13.1.4.2 Distinction between aldehyde and ketones by using 2,4-DNP reagent, Tollen's reagent, Fehling's solution",
+                  "13.1.4.3 Addition reaction: addition of H₂, HCN and NaHSO₃",
+                  "13.1.4.4 Action of aldehyde and ketone with ammonia derivatives: NH₂OH, NH₂-NH₂, phenyl hydrazine, semicarbazide",
+                  "13.1.4.5 Aldol condensation",
+                  "13.1.4.6 Cannizzaro's reaction",
+                  "13.1.4.7 Clemmensen's reduction",
+                  "13.1.4.8 Wolff-Kishner reduction",
+                  "13.1.4.9 Action with PCl₅ and action with LiAlH₄",
+                  "13.1.4.10 Action of methanal with ammonia and phenol",
+                  "13.1.5 Formalin and its uses",
+                  "13.2 Aromatic aldehydes and ketones",
+                  "13.2.1 Preparation of benzaldehyde from toluene and acetophenone from benzene",
+                  "13.2.2 Properties of benzaldehyde",
+                  "13.2.2.1 Perkin condensation",
+                  "13.2.2.2 Benzoin condensation",
+                  "13.2.2.3 Cannizzaro's reaction",
+                  "13.2.2.4 Electrophilic substitution reaction"
+                ]
+              },
+              {
+                "unitNumber": 14,
+                "title": "Carboxylic Acid and its Derivatives",
+                "hours": "9 TH",
+                "topics": [
+                  "14.1 Aliphatic and aromatic carboxylic acids",
+                  "14.1.1 Introduction, nomenclature and isomerism",
+                  "14.1.2 Preparation of monocarboxylic acids from: aldehydes, nitriles, dicarboxylic acid, sodium alkoxide and trihaloalkanes",
+                  "14.1.3 Preparation of benzoic acid from alkyl benzene",
+                  "14.1.4 Physical properties of monocarboxylic acids",
+                  "14.1.5 Chemical properties: Action with alkalies, metal oxides, metal carbonates, metal bicarbonates, PCl₃, LiAlH₄ and dehydration of carboxylic acid",
+                  "14.1.6 Hell-Volhard-Zelinsky reaction",
+                  "14.1.7 Electrophilic substitution reaction of benzoic acid - bromination, nitration and sulphonation",
+                  "14.1.8 Effect of constituents on the acidic strength of carboxylic acid",
+                  "14.1.9 Abnormal behaviour of methanoic acid",
+                  "14.2 Derivatives of carboxylic acids (acid halides, amides, esters and anhydrides)",
+                  "14.2.1 Preparation of acid derivatives from carboxylic acid",
+                  "14.2.2 Comparative physical properties of acid derivatives",
+                  "14.2.3 Comparative chemical properties of acid derivatives (hydrolysis, ammonolysis, amines (RNH₂), alcoholysis, and reduction only)",
+                  "14.2.4 Claisen condensation",
+                  "14.2.5 Hofmann bromamide reaction",
+                  "14.2.6 Amphoteric nature of amide",
+                  "14.2.7 Relative reactivity of acid derivatives"
+                ]
+              },
+              {
+                "unitNumber": 15,
+                "title": "Nitro Compounds",
+                "hours": "3 TH",
+                "topics": [
+                  "15.1 Nitroalkanes",
+                  "15.1.1 Introduction, nomenclature and isomerism",
+                  "15.1.2 Preparation from haloalkane and alkane",
+                  "15.1.3 Physical properties",
+                  "15.1.4 Chemical properties: Reduction",
+                  "15.2 Nitrobenzene",
+                  "15.2.1 Preparation from benzene",
+                  "15.2.2 Physical properties",
+                  "15.2.3 Chemical properties",
+                  "15.2.4 Reduction in different media",
+                  "15.2.5 Electrophilic substitution reactions (nitration, sulphonation & bromination)",
+                  "15.2.6 Uses of nitro-compounds"
+                ]
+              },
+              {
+                "unitNumber": 16,
+                "title": "Amines",
+                "hours": "7 TH",
+                "topics": [
+                  "16.1 Aliphatic amines",
+                  "16.1.1 Introduction, nomenclature, classification and isomerism",
+                  "16.1.2 Separation of primary, secondary and tertiary amines by Hoffmann's method",
+                  "16.1.3 Preparation of primary amines from haloalkane, nitriles, nitroalkanes and amides",
+                  "16.1.4 Physical properties",
+                  "16.1.5 Chemical properties: basicity of amines, comparative study of basic nature of 1°, 2° and 3° amines",
+                  "16.1.6 Reaction of primary amines with chloroform, conc. HCl, R-X, RCOX and nitrous acid (NaNO₂/HCl)",
+                  "16.1.7 Test of 1°, 2° and 3° amines (nitrous acid test)",
+                  "16.2 Aromatic amine (Aniline)",
+                  "16.2.1 Preparation of aniline from nitrobenzene, phenol",
+                  "16.2.2 Physical properties",
+                  "16.2.3 Chemical properties: basicity of aniline, comparison of basic nature of aniline with aliphatic amines and ammonia, alkylation, acylation, diazotization, carbylamine and coupling reaction, electrophilic substitution: Nitration, sulphonation and bromination",
+                  "16.2.4 Uses of aniline"
+                ]
+              },
+              {
+                "unitNumber": 17,
+                "title": "Organometallic Compounds",
+                "hours": "2 TH",
+                "topics": [
+                  "17.1 Introduction, general formula and examples of organolithium, organocopper and organocadmium compounds",
+                  "17.2 Nature of Metal-Carbon bond",
+                  "17.3 Grignard reagent",
+                  "17.3.1 Preparation (using haloalkane and haloarene)",
+                  "17.3.2 Reaction of Grignard reagent with water, aldehydes and ketones (preparation of primary, secondary and tertiary alcohols), carbon dioxide, HCN, RCN, ester and acid chloride"
+                ]
+              },
+              {
+                "unitNumber": 18,
+                "title": "Chemistry in the Service of Mankind",
+                "hours": "4 TH",
+                "topics": [
+                  "18.1 Polymers",
+                  "18.1.1 Addition and condensation polymers",
+                  "18.1.2 Elastomers and fibres",
+                  "18.1.3 Natural and synthetic polymers",
+                  "18.1.4 Some synthetic polymers (polythene, PVC, Teflon, polystyrene, nylon and bakelite)",
+                  "18.2 Dyes",
+                  "18.2.1 Introduction",
+                  "18.2.2 Types of dyes on the basis of structure and method of application",
+                  "18.3 Drugs",
+                  "18.3.1 Characteristics of drugs",
+                  "18.3.2 Natural and synthetic drugs",
+                  "18.3.3 Classification of some common drugs",
+                  "18.3.4 Habit forming drugs and drug addiction",
+                  "18.4 Pesticides",
+                  "18.4.1 Introduction to insecticides, herbicides and fungicides"
+                ]
+              },
+              {
+                "unitNumber": 19,
+                "title": "Cement",
+                "hours": "4 TH",
+                "topics": [
+                  "19.1 Introduction",
+                  "19.2 Raw materials for cement production",
+                  "19.3 Main steps in cement production (crushing and grinding, strong heating and final grinding)",
+                  "19.4 Types of cement - OPC and PPC",
+                  "19.5 Portland cement process with flow-sheet diagram",
+                  "19.6 Cement Industry in Nepal"
+                ]
+              },
+              {
+                "unitNumber": 20,
+                "title": "Paper and Pulp",
+                "hours": "3 TH",
+                "topics": [
+                  "20.1 Introduction",
+                  "20.2 Raw materials",
+                  "20.3 Sources of raw materials",
+                  "20.4 Stages in production of paper",
+                  "20.5 Flow-sheet diagram for paper production",
+                  "20.6 Quality of paper"
+                ]
+              },
+              {
+                "unitNumber": 21,
+                "title": "Nuclear Chemistry and Applications of Radioactivity",
+                "hours": "2 TH",
+                "topics": [
+                  "21.1 Natural and artificial radioactivity",
+                  "21.2 Units of radioactivity",
+                  "21.3 Nuclear reactions",
+                  "21.4 Nuclear fission and fusion reactions",
+                  "21.5 Nuclear power and nuclear weapons",
+                  "21.6 Industrial uses of radioactivity",
+                  "21.7 Medical uses of radioactivity",
+                  "21.8 Radiocarbon dating",
+                  "21.9 Harmful effects of nuclear radiations"
+                ]
+              }
             ]
           },
           {

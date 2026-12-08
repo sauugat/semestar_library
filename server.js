@@ -32,7 +32,8 @@ const noteSearch = require('./lib/note-search');
 const pushNotifications = require('./lib/push-notifications');
 const officePreview = require('./lib/office-preview');
 const gamesTicket = require('./lib/games-ticket');
-const { optimizeFile } = require('./lib/file-optimizer');
+const { optimizeFile, optimizeBuffer } = require('./lib/file-optimizer');
+const blobStorage = require('./lib/blob-storage');
 
 const docWorker = require('./lib/doc-ingestion-worker');
 const { computeContentHash } = docWorker;
@@ -239,24 +240,36 @@ function isSafeUploadPath(targetPath) {
   return resolved.startsWith(path.resolve(UPLOAD_DIR));
 }
 
-// Restore file from Database Blob to local disk cache if missing on serverless instance
+// Restore file from unified blob storage (Supabase Storage or legacy BYTEA) to local disk cache asynchronously
 async function ensureLocalFile(filename) {
   if (!filename) return null;
   const safeFilename = path.basename(filename);
   const localPath = path.join(UPLOAD_DIR, safeFilename);
 
-  if (isSafeUploadPath(localPath) && fs.existsSync(localPath)) {
-    return localPath;
+  if (isSafeUploadPath(localPath)) {
+    try {
+      await fs.promises.access(localPath, fs.constants.R_OK);
+      return localPath;
+    } catch (_) {}
   }
 
-  // File not found on local disk (e.g. fresh lambda container) — restore from DB Blob
+  // File not found on local disk (e.g. fresh lambda container) — restore from unified storage layer
   const blob = await db.getFileBlob(safeFilename);
   if (blob && blob.fileData) {
+    const tempPath = `${localPath}.tmp.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2, 8)}`;
+    let renamed = false;
     try {
-      fs.writeFileSync(localPath, blob.fileData);
+      await fs.promises.mkdir(UPLOAD_DIR, { recursive: true });
+      await fs.promises.writeFile(tempPath, blob.fileData);
+      await fs.promises.rename(tempPath, localPath);
+      renamed = true;
       return localPath;
     } catch (err) {
       console.error(`[Blob Cache Write Error for ${safeFilename}]:`, err.message);
+    } finally {
+      if (!renamed) {
+        try { await fs.promises.unlink(tempPath); } catch (_) {}
+      }
     }
   }
   return null;
@@ -3436,20 +3449,15 @@ function verifyUploadToken(token, { studentId, storedName, size, ext }) {
   const [expiresAtStr, sig] = parts;
   const expiresAt = parseInt(expiresAtStr, 10);
   if (isNaN(expiresAt) || Date.now() > expiresAt) return false;
+  if (!/^[a-f0-9]{64}$/i.test(sig)) return false;
 
   const secret = process.env.SESSION_SECRET || 'gu_semester_lib_sec_9938b849204018247df4382';
   const payload = `${studentId}:${storedName}:${size}:${ext}:${expiresAt}`;
   const expectedSig = crypto.createHmac('sha256', secret).update(payload).digest('hex');
-  if (sig.length === expectedSig.length && crypto.timingSafeEqual(Buffer.from(sig, 'hex'), Buffer.from(expectedSig, 'hex'))) {
-    return true;
-  }
-  // Check without size in payload in case of minor metadata variation
-  const fallbackPayload = `${studentId}:${storedName}:${expiresAt}`;
-  const fallbackExpected = crypto.createHmac('sha256', secret).update(fallbackPayload).digest('hex');
-  return sig.length === fallbackExpected.length && crypto.timingSafeEqual(Buffer.from(sig, 'hex'), Buffer.from(fallbackExpected, 'hex'));
+  return crypto.timingSafeEqual(Buffer.from(sig, 'hex'), Buffer.from(expectedSig, 'hex'));
 }
 
-// Issue server authorization and pre-assigned filename for direct-to-storage uploads
+// Issue server authorization, upload intent, and private staging signed URL for direct-to-storage uploads
 app.post('/api/files/authorize-upload', requireLogin, async (req, res) => {
   const currentStudentId = req.session?.studentId || req.user?.studentId;
   const isAdmin = await isStudentAdmin(currentStudentId);
@@ -3485,21 +3493,54 @@ app.post('/api/files/authorize-upload', requireLogin, async (req, res) => {
 
   const ext = path.extname(cleanOriginalName).toLowerCase();
   const cleanBase = path.basename(cleanOriginalName, ext).replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 32);
-  const studentId = req.session.studentId;
+  const studentId = currentStudentId;
   const storedName = `up_${studentId}_${Date.now()}_${crypto.randomBytes(6).toString('hex')}_${cleanBase}${ext}`;
-  const expiresAt = Date.now() + 30 * 60 * 1000; // 30 minutes expiration
+  const expiresAt = Date.now() + 15 * 60 * 1000; // 15 minutes expiration
   const token = createUploadToken({ studentId, storedName, size: parsedSize, ext, expiresAt });
+  const intentId = crypto.randomUUID();
+  const stagingBucket = blobStorage.getStagingBucket();
+  const stagingKey = `staging/${studentId}/${storedName}`;
+
+  try {
+    await blobStorage.ensureStorageSchema(db);
+    await db.run(`
+      INSERT INTO upload_intents (id, student_id, stored_name, staging_bucket, staging_key, original_name, declared_size, subject, semester, status, expires_at, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+    `, intentId, studentId, storedName, stagingBucket, stagingKey, cleanOriginalName, parsedSize, subject || null, semester || null, new Date(expiresAt).toISOString(), new Date().toISOString());
+  } catch (intentErr) {
+    console.error('[Authorize Upload Intent Error]:', intentErr.message);
+    return res.status(503).json({ message: 'Could not initialize upload authorization. Please try again.' });
+  }
+
+  let signedUploadUrl = null;
+  let signedUploadToken = null;
+  try {
+    const signed = await blobStorage.createSignedUploadUrl({ bucket: stagingBucket, key: stagingKey });
+    signedUploadUrl = signed.signedUrl;
+    signedUploadToken = signed.token;
+  } catch (signErr) {
+    // Fail closed if storage admin client is unavailable when direct upload is requested
+    await db.run("UPDATE upload_intents SET status = 'failed' WHERE id = ?", intentId).catch(() => {});
+    return res.status(503).json({
+      message: 'Secure upload staging storage is temporarily unavailable. Please use standard upload or retry shortly.'
+    });
+  }
 
   res.json({
     storedName,
     token,
     expiresAt,
     originalName: cleanOriginalName,
-    size: parsedSize
+    size: parsedSize,
+    intentId,
+    stagingBucket,
+    stagingKey,
+    signedUploadUrl,
+    signedUploadToken
   });
 });
 
-// Record direct client-to-Supabase Storage uploads
+// Record direct client-to-Supabase staging uploads (server-authoritative verification & optimization)
 app.post('/api/files/record-upload', requireLogin, async (req, res) => {
   const currentStudentId = req.session?.studentId || req.user?.studentId;
   const isAdmin = await isStudentAdmin(currentStudentId);
@@ -3546,75 +3587,106 @@ app.post('/api/files/record-upload', requireLogin, async (req, res) => {
     req.body.subject = cleanSubject;
   }
 
-  // Reject arbitrary external URLs, verify server-issued upload authorization, ownership, size and type
+  // Server-authoritative verification: fail closed if storage cannot be verified; never trust client size/MIME/compression
+  await blobStorage.ensureStorageSchema(db);
+  const verifiedPayloads = [];
+
   for (const f of uploadedFiles) {
     const sName = String(f.storedName || '').trim();
     if (!sName || sName.includes('..') || sName.includes('/') || sName.includes('\\') || /^https?:\/\//i.test(sName)) {
       return res.status(400).json({ message: 'Invalid or external storage path provided.' });
     }
-    const origName = String(f.originalName || f.storedName).trim();
-    if (!isAllowedUploadFile(origName, f.mimeType)) {
+    const origName = path.basename(String(f.originalName || f.storedName).trim()).slice(0, 255);
+    if (!isAllowedUploadFile(origName, '')) {
       return res.status(400).json({ message: `File type not permitted for "${origName}".` });
     }
-    const sizeBytes = parseInt(f.size, 10);
-    if (isNaN(sizeBytes) || sizeBytes <= 0 || sizeBytes > 250 * 1024 * 1024) {
+    const declaredSize = parseInt(f.size, 10);
+    if (isNaN(declaredSize) || declaredSize <= 0 || declaredSize > 250 * 1024 * 1024) {
       return res.status(400).json({ message: 'Invalid file size reported.' });
     }
 
-    // Strictly require valid server-issued authorization token bound to authenticated student
+    // 1. Verify strict HMAC token bound to studentId, storedName, size, ext, and expiry
     const token = f.token;
     const hasValidToken = token && verifyUploadToken(token, {
-      studentId: req.session.studentId,
+      studentId: currentStudentId,
       storedName: sName,
-      size: sizeBytes,
+      size: declaredSize,
       ext: path.extname(sName).toLowerCase()
     });
-
     if (!hasValidToken) {
       return res.status(403).json({
         message: `Valid server-issued upload authorization is strictly required for "${sName}".`
       });
     }
 
-    // Verify this storedName has not already been claimed in the library
+    // 2. Verify server-side upload_intents ownership, pending status, and expiration
+    const intent = await db.get('SELECT * FROM upload_intents WHERE stored_name = ?', sName);
+    if (!intent) {
+      return res.status(403).json({ message: `No valid upload authorization record found for "${sName}".` });
+    }
+    if (String(intent.student_id || intent.studentId) !== String(currentStudentId)) {
+      return res.status(403).json({ message: `Upload authorization does not belong to this user for "${sName}".` });
+    }
+    if (intent.status !== 'pending') {
+      return res.status(409).json({ message: `Upload authorization for "${sName}" has already been used or invalidated.` });
+    }
+    if (Date.now() > new Date(intent.expires_at || intent.expiresAt).getTime()) {
+      await db.run("UPDATE upload_intents SET status = 'expired' WHERE id = ?", intent.id).catch(() => {});
+      return res.status(400).json({ message: `Upload authorization for "${sName}" has expired.` });
+    }
+
+    // 3. Verify storedName has not already been claimed in files table
     const existingClaim = await db.get('SELECT id, uploadedBy FROM files WHERE storedName = ?', sName);
     if (existingClaim) {
       return res.status(409).json({ message: `The file "${sName}" has already been claimed and registered.` });
     }
 
-    // Verify object exists in Supabase storage and verify its actual size and type
-    if (supabase) {
-      try {
-        const { data: fileData, error: sbError } = await supabase.storage.from('library_files').list('', {
-          search: sName
-        });
-        const matched = fileData ? fileData.find(obj => obj.name === sName) : null;
-        if (sbError || !matched) {
-          return res.status(400).json({ message: `Could not verify stored file "${sName}" in storage.` });
-        }
-        // Verify size matches within reasonable margin
-        if (matched.metadata && matched.metadata.size) {
-          if (Math.abs(matched.metadata.size - sizeBytes) > 2048) {
-            return res.status(400).json({ message: `File size mismatch for "${sName}".` });
-          }
-        }
-        // Verify storage object mimetype is not dangerous
-        if (matched.metadata && matched.metadata.mimetype) {
-          if (!isAllowedUploadFile(sName, matched.metadata.mimetype)) {
-            return res.status(400).json({ message: `Uploaded storage file "${sName}" has disallowed MIME type: ${matched.metadata.mimetype}` });
-          }
-        }
-        // Verify object was uploaded recently (within 4 hours) to prevent claiming old orphaned objects
-        if (matched.created_at) {
-          const uploadedAgeMs = Date.now() - new Date(matched.created_at).getTime();
-          if (uploadedAgeMs > 4 * 60 * 60 * 1000) {
-            return res.status(400).json({ message: `Upload authorization for "${sName}" has expired.` });
-          }
-        }
-      } catch (verifyErr) {
-        console.warn('[Supabase Storage Verify Warning]:', verifyErr.message);
-      }
+    // 4. Download actual staged bytes from private staging bucket (FAIL CLOSED on any error)
+    const stagingBucket = intent.staging_bucket || intent.stagingBucket || blobStorage.getStagingBucket();
+    const stagingKey = intent.staging_key || intent.stagingKey || `staging/${currentStudentId}/${sName}`;
+    let downloaded = null;
+    try {
+      downloaded = await blobStorage.downloadObject({ bucket: stagingBucket, key: stagingKey });
+    } catch (dlErr) {
+      console.error(`[Record Upload Storage Verification Failed for ${sName}]:`, dlErr.message);
+      return res.status(503).json({
+        message: `Could not verify staged file "${sName}" in storage. Upload aborted.`
+      });
     }
+    if (!downloaded || !downloaded.buffer || downloaded.buffer.length === 0) {
+      return res.status(400).json({ message: `Staged file "${sName}" was not found in storage.` });
+    }
+
+    // 5. Server-authoritative magic-byte validation & optimization (ignore client MIME/size/compression)
+    let opt;
+    try {
+      opt = await optimizeBuffer(downloaded.buffer, {
+        originalName: origName,
+        declaredMimeType: '',
+        maxBytes: 250 * 1024 * 1024
+      });
+    } catch (optErr) {
+      await blobStorage.deleteObject({ bucket: stagingBucket, key: stagingKey }).catch(() => {});
+      await db.run("UPDATE upload_intents SET status = 'failed' WHERE id = ?", intent.id).catch(() => {});
+      return res.status(optErr.status || 400).json({ message: optErr.message || `Invalid file content for "${origName}".` });
+    }
+
+    if (!isAllowedUploadFile(origName, opt.mimeType)) {
+      await blobStorage.deleteObject({ bucket: stagingBucket, key: stagingKey }).catch(() => {});
+      await db.run("UPDATE upload_intents SET status = 'failed' WHERE id = ?", intent.id).catch(() => {});
+      return res.status(400).json({ message: `Detected file type "${opt.mimeType}" is not permitted for "${origName}".` });
+    }
+
+    const contentHash = computeContentHash(opt.isCompressedStream ? downloaded.buffer : opt.buffer);
+    verifiedPayloads.push({
+      intent,
+      stagingBucket,
+      stagingKey,
+      storedName: path.basename(sName),
+      originalName: origName,
+      opt,
+      contentHash
+    });
   }
 
   const publishScope = isPlus2Subject(cleanSubject, cleanSemester)
@@ -3623,27 +3695,35 @@ app.post('/api/files/record-upload', requireLogin, async (req, res) => {
   const results = [];
 
   try {
-    for (const f of uploadedFiles) {
+    for (const item of verifiedPayloads) {
       let fileTitle = cleanTitle;
-      if (uploadedFiles.length > 1 && cleanTitle) {
-        fileTitle = `${cleanTitle} (${(f.originalName || '').replace(/\.[^/.]+$/, '')})`;
+      if (verifiedPayloads.length > 1 && cleanTitle) {
+        fileTitle = `${cleanTitle} (${(item.originalName || '').replace(/\.[^/.]+$/, '')})`;
       } else if (!fileTitle) {
-        fileTitle = (f.originalName || 'file').replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
+        fileTitle = (item.originalName || 'file').replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
       }
 
-      const storedName = path.basename(f.storedName);
-      const originalName = String(f.originalName || 'file').slice(0, 255);
-      const sizeBytes = parseInt(f.size, 10) || 0;
-      const mimeType = String(f.mimeType || 'application/octet-stream').slice(0, 255);
+      const { storedName, originalName, opt, contentHash, intent, stagingBucket, stagingKey } = item;
+
+      // Persist optimized bytes via centralized storage abstraction (private Supabase bucket or Neon BYTEA)
+      const saved = await db.saveFileBlob(storedName, opt.buffer, opt.mimeType, {
+        originalSize: opt.originalSize,
+        storedSize: opt.storedSize,
+        compressionMethod: opt.compressionMethod
+      });
+      if (!saved) {
+        throw new Error(`Failed to persist optimized file "${storedName}".`);
+      }
 
       const result = await db.run(`
         INSERT INTO files (storedName, originalName, title, semester, subject, chapter, uploadedBy, sizeBytes, uploadedAt, previewName, cohort_id, semester_no, audience_scope, original_size, stored_size, compression_method, mime_type)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `, storedName, originalName, fileTitle, cleanSemester || (publishScope.semesterNo ? String(publishScope.semesterNo) : null), cleanSubject, cleanChapter, currentStudentId, sizeBytes, new Date().toISOString(), null, publishScope.cohortId, publishScope.semesterNo, publishScope.audienceScope, sizeBytes, sizeBytes, 'none', mimeType);
+      `, storedName, originalName, fileTitle, cleanSemester || (publishScope.semesterNo ? String(publishScope.semesterNo) : null), cleanSubject, cleanChapter, currentStudentId, opt.storedSize, new Date().toISOString(), null, publishScope.cohortId, publishScope.semesterNo, publishScope.audienceScope, opt.originalSize, opt.storedSize, opt.compressionMethod, opt.mimeType);
+
+      await db.run("UPDATE upload_intents SET status = 'committed', committed_at = ? WHERE id = ?", new Date().toISOString(), intent.id).catch(() => {});
+      await blobStorage.deleteObject({ bucket: stagingBucket, key: stagingKey }).catch(() => {});
 
       const insertedId = result.lastInsertRowid;
-      const rawHash = String(f.contentHash || f.sha256 || '').trim().toLowerCase();
-      const validHash = /^[a-f0-9]{64}$/.test(rawHash) ? rawHash : '';
       const indexing = await enqueueUploadedNoteIngestion({
         id: insertedId,
         storedName,
@@ -3652,20 +3732,25 @@ app.post('/api/files/record-upload', requireLogin, async (req, res) => {
         semester: cleanSemester,
         subject: cleanSubject,
         chapter: cleanChapter
-      }, validHash);
+      }, contentHash);
       results.push({
         id: insertedId,
         indexing,
         storedName,
         originalName,
         title: fileTitle,
+        sizeBytes: opt.storedSize,
+        originalSize: opt.originalSize,
+        storedSize: opt.storedSize,
+        compressionMethod: opt.compressionMethod,
+        mimeType: opt.mimeType,
         cohortId: publishScope.cohortId,
         semesterNo: publishScope.semesterNo,
         audienceScope: publishScope.audienceScope
       });
     }
   } catch (err) {
-    console.error('Record upload DB insert error:', err);
+    console.error('Record upload persistence error:', err);
     return res.status(500).json({ message: 'Failed to save file metadata.' });
   }
 
@@ -4078,7 +4163,7 @@ app.post(['/api/library/chapters/delete-files', '/api/library/chapters/files/del
       if (isSafeUploadPath(filePath) && fs.existsSync(filePath)) {
         try { fs.unlinkSync(filePath); } catch (err) { }
       }
-      await db.deleteFileBlob(f.storedName);
+      await db.deleteFileBlob(f.storedName, { alsoDeleteLegacyBucket: true });
 
       if (f.previewName) {
         const previewPath = path.join(UPLOAD_DIR, path.basename(f.previewName));
@@ -4209,6 +4294,47 @@ app.put(['/api/files/:id', '/api/files/:id/edit'], requireLogin, async (req, res
   res.json({ success: true, file: updatedFile });
 });
 
+async function servePrivateSupabaseLegacyFallback(res, file, { inline = false, mimeOverride = null } = {}) {
+  if (!file || !file.storedName) return false;
+  const legacyBucket = blobStorage.getLegacyLibraryBucket();
+  try {
+    const downloaded = await blobStorage.downloadObject({
+      bucket: legacyBucket,
+      key: path.basename(file.storedName)
+    });
+    if (downloaded && downloaded.buffer && downloaded.buffer.length > 0) {
+      const mimeType = mimeOverride || file.mime_type || file.mimeType || downloaded.contentType || 'application/octet-stream';
+      const safeName = encodeURIComponent(file.originalName || path.basename(file.storedName));
+      res.setHeader('Content-Type', mimeType);
+      res.setHeader('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename="${safeName}"`);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'private, max-age=300');
+      const ext = path.extname(file.originalName || '').toLowerCase();
+      if (inline && (ext === '.html' || ext === '.svg')) {
+        res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'; style-src 'unsafe-inline'");
+      }
+      res.send(downloaded.buffer);
+      return true;
+    }
+  } catch (err) {
+    console.warn(`[Private Storage Proxy Fallback Error for ${file.storedName}]:`, err.message);
+  }
+  try {
+    const signed = await blobStorage.createSignedDownloadUrl({
+      bucket: legacyBucket,
+      key: path.basename(file.storedName),
+      expiresIn: 120,
+      downloadName: inline ? null : (file.originalName || path.basename(file.storedName))
+    });
+    if (signed && signed.signedUrl) {
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.redirect(signed.signedUrl);
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
 app.get(['/api/files/:id/download', '/api/files/download/:id'], requireLogin, async (req, res) => {
   const fileId = req.params.id;
   const [file, context] = await Promise.all([
@@ -4227,10 +4353,8 @@ app.get(['/api/files/:id/download', '/api/files/download/:id'], requireLogin, as
   const filePath = await ensureLocalFile(file.storedName);
 
   if (!filePath || !fs.existsSync(filePath)) {
-    if (supabaseUrl && file.storedName) {
-      const publicUrl = `${supabaseUrl}/storage/v1/object/public/library_files/${encodeURIComponent(file.storedName)}?download=${encodeURIComponent(file.originalName)}`;
-      return res.redirect(publicUrl);
-    }
+    const served = await servePrivateSupabaseLegacyFallback(res, file, { inline: false });
+    if (served) return;
     return res.status(404).json({ message: 'File missing from server' });
   }
 
@@ -4327,16 +4451,14 @@ app.get('/api/files/:id/office-public', async (req, res) => {
   }
 
   const filePath = await ensureLocalFile(file.storedName);
+  const mimeType = officePreview.getOfficeMimeType(file.originalName);
 
   if (!filePath || !fs.existsSync(filePath)) {
-    if (supabaseUrl && file.storedName) {
-      const publicUrl = `${supabaseUrl}/storage/v1/object/public/library_files/${encodeURIComponent(file.storedName)}?download=${encodeURIComponent(file.originalName)}`;
-      return res.redirect(publicUrl);
-    }
+    const served = await servePrivateSupabaseLegacyFallback(res, file, { inline: true, mimeOverride: mimeType });
+    if (served) return;
     return res.status(404).json({ message: 'File missing from server' });
   }
 
-  const mimeType = officePreview.getOfficeMimeType(file.originalName);
   res.setHeader('Content-Type', mimeType);
   res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(file.originalName)}"`);
   res.setHeader('Cache-Control', 'private, max-age=300');
@@ -4378,12 +4500,10 @@ app.get('/api/files/:id/view', requireLogin, async (req, res) => {
   const filePath = await ensureLocalFile(file.storedName);
 
   if (!filePath || !fs.existsSync(filePath)) {
-    if (supabaseUrl && file.storedName) {
-      const ext = path.extname(file.originalName).toLowerCase();
-      if (['.pdf', '.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.txt'].includes(ext)) {
-        const publicUrl = `${supabaseUrl}/storage/v1/object/public/library_files/${encodeURIComponent(file.storedName)}`;
-        return res.redirect(publicUrl);
-      }
+    const ext = path.extname(file.originalName).toLowerCase();
+    if (['.pdf', '.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.txt'].includes(ext)) {
+      const served = await servePrivateSupabaseLegacyFallback(res, file, { inline: true });
+      if (served) return;
     }
     return res.status(404).json({ message: 'File missing from server' });
   }

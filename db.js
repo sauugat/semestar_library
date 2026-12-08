@@ -261,7 +261,19 @@ const camelMap = {
   created_by: 'createdBy', createdby: 'createdBy',
   original_size: 'originalSize', originalsize: 'originalSize',
   stored_size: 'storedSize', storedsize: 'storedSize',
-  compression_method: 'compressionMethod', compressionmethod: 'compressionMethod'
+  compression_method: 'compressionMethod', compressionmethod: 'compressionMethod',
+  storage_provider: 'storageProvider', storageprovider: 'storageProvider',
+  storage_bucket: 'storageBucket', storagebucket: 'storageBucket',
+  storage_key: 'storageKey', storagekey: 'storageKey',
+  migration_status: 'migrationStatus', migrationstatus: 'migrationStatus',
+  migration_attempts: 'migrationAttempts', migrationattempts: 'migrationAttempts',
+  migration_error: 'migrationError', migrationerror: 'migrationError',
+  migrated_at: 'migratedAt', migratedat: 'migratedAt',
+  verified_at: 'verifiedAt', verifiedat: 'verifiedAt',
+  staging_bucket: 'stagingBucket', stagingbucket: 'stagingBucket',
+  staging_key: 'stagingKey', stagingkey: 'stagingKey',
+  declared_size: 'declaredSize', declaredsize: 'declaredSize',
+  committed_at: 'committedAt', committedat: 'committedAt'
 };
 
 function formatRow(row) {
@@ -1334,6 +1346,7 @@ CREATE INDEX IF NOT EXISTS idx_submission_events_lookup ON submission_events (as
       await require('./lib/attendance-service').ensureAttendanceSchema({ exec, isPostgres });
       await require('./lib/marks-service').ensureMarksSchema({ exec, isPostgres });
       await require('./lib/syllabus-progress').ensureSyllabusProgressSchema({ exec, isPostgres });
+      await require('./lib/blob-storage').ensureStorageSchema({ exec, all, isPostgres });
       await require('./migrations/003-perf-audit-indexes').ensurePerfAuditIndexes(exec);
 
     } catch (err) {
@@ -1352,42 +1365,10 @@ CREATE INDEX IF NOT EXISTS idx_submission_events_lookup ON submission_events (as
   return initPromise;
 }
 
-async function saveFileBlob(filename, buffer, mimeType = 'application/octet-stream', meta = {}) {
+async function saveFileBlob(filename, buffer, mimeType = 'application/octet-stream', meta = {}, options = {}) {
   try {
-    const baseName = path.basename(filename);
-    const now = new Date().toISOString();
-    const storedSize = Number.isFinite(meta.storedSize) ? meta.storedSize : (Buffer.isBuffer(buffer) ? buffer.length : 0);
-    const originalSize = Number.isFinite(meta.originalSize) ? meta.originalSize : storedSize;
-    const compressionMethod = String(meta.compressionMethod || 'none');
-    try {
-      if (isPostgres) {
-        await run(`
-          INSERT INTO file_blobs (filename, mimeType, fileData, createdAt, original_size, stored_size, compression_method)
-          VALUES (?, ?, ?, ?, ?, ?, ?)
-          ON CONFLICT (filename) DO UPDATE SET fileData = EXCLUDED.fileData, mimeType = EXCLUDED.mimeType,
-            original_size = EXCLUDED.original_size, stored_size = EXCLUDED.stored_size, compression_method = EXCLUDED.compression_method
-        `, baseName, mimeType, buffer, now, originalSize, storedSize, compressionMethod);
-      } else {
-        await run(`
-          INSERT OR REPLACE INTO file_blobs (filename, mimeType, fileData, createdAt, original_size, stored_size, compression_method)
-          VALUES (?, ?, ?, ?, ?, ?, ?)
-        `, baseName, mimeType, buffer, now, originalSize, storedSize, compressionMethod);
-      }
-    } catch (colErr) {
-      // Fallback for minimal test fixtures where compression columns do not exist
-      if (isPostgres) {
-        await run(`
-          INSERT INTO file_blobs (filename, mimeType, fileData, createdAt)
-          VALUES (?, ?, ?, ?)
-          ON CONFLICT (filename) DO UPDATE SET fileData = EXCLUDED.fileData, mimeType = EXCLUDED.mimeType
-        `, baseName, mimeType, buffer, now);
-      } else {
-        await run(`
-          INSERT OR REPLACE INTO file_blobs (filename, mimeType, fileData, createdAt)
-          VALUES (?, ?, ?, ?)
-        `, baseName, mimeType, buffer, now);
-      }
-    }
+    const blobStorage = require('./lib/blob-storage');
+    await blobStorage.saveBlob({ run, get, all, exec, isPostgres }, filename, buffer, mimeType, meta, options);
     return true;
   } catch (err) {
     console.error(`[DB Engine]: saveFileBlob error for ${filename}:`, err.message);
@@ -1395,45 +1376,20 @@ async function saveFileBlob(filename, buffer, mimeType = 'application/octet-stre
   }
 }
 
-async function getFileBlob(filename) {
+async function getFileBlob(filename, options = {}) {
   try {
-    const baseName = path.basename(filename);
-    let row;
-    try {
-      row = await get('SELECT mimeType, fileData, original_size, stored_size, compression_method FROM file_blobs WHERE filename = ?', baseName);
-    } catch (_) {
-      row = await get('SELECT mimeType, fileData FROM file_blobs WHERE filename = ?', baseName);
-    }
-    if (!row || (!row.filedata && !row.fileData)) return null;
-    const rawData = Buffer.from(row.filedata || row.fileData);
-    const compressionMethod = row.compression_method || row.compressionMethod || 'none';
-    let fileData = rawData;
-    if (compressionMethod === 'gzip') {
-      try {
-        const { decompressStoredBlobSync } = require('./lib/file-optimizer');
-        fileData = decompressStoredBlobSync(rawData, compressionMethod);
-      } catch (decompErr) {
-        console.error(`[DB Engine]: decompress error for ${filename}:`, decompErr.message);
-      }
-    }
-    return {
-      mimeType: row.mimetype || row.mimeType || 'application/octet-stream',
-      fileData,
-      originalSize: row.original_size ?? row.originalSize ?? fileData.length,
-      storedSize: row.stored_size ?? row.storedSize ?? rawData.length,
-      compressionMethod
-    };
+    const blobStorage = require('./lib/blob-storage');
+    return await blobStorage.readBlob({ run, get, all, exec, isPostgres }, filename, options);
   } catch (err) {
     console.error(`[DB Engine]: getFileBlob error for ${filename}:`, err.message);
     return null;
   }
 }
 
-async function deleteFileBlob(filename) {
+async function deleteFileBlob(filename, options = {}) {
   try {
-    const baseName = path.basename(filename);
-    await run('DELETE FROM file_blobs WHERE filename = ?', baseName);
-    return true;
+    const blobStorage = require('./lib/blob-storage');
+    return await blobStorage.deleteBlob({ run, get, all, exec, isPostgres }, filename, options);
   } catch (err) {
     console.error(`[DB Engine]: deleteFileBlob error for ${filename}:`, err.message);
     return false;

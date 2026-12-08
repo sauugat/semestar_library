@@ -8941,20 +8941,30 @@
               const storedName = authData.storedName;
               const uploadToken = authData.token;
 
-              const { error: upErr } = await supaClient.storage
-                .from('library_files')
-                .upload(storedName, file, { cacheControl: '3600', upsert: false });
-              if (upErr) {
-                throw new Error(`Upload failed: ${upErr.message}`);
+              if (authData.stagingBucket && authData.stagingKey && authData.signedUploadToken) {
+                const { error: upErr } = await supaClient.storage
+                  .from(authData.stagingBucket)
+                  .uploadToSignedUrl(authData.stagingKey, authData.signedUploadToken, file, { cacheControl: '3600' });
+                if (upErr) {
+                  throw new Error(`Upload failed: ${upErr.message}`);
+                }
+              } else if (authData.signedUploadUrl) {
+                const putRes = await fetch(authData.signedUploadUrl, {
+                  method: 'PUT',
+                  headers: { 'Content-Type': file.type || 'application/octet-stream' },
+                  body: file
+                });
+                if (!putRes.ok) {
+                  throw new Error(`Upload failed with HTTP ${putRes.status}`);
+                }
+              } else {
+                throw new Error('Secure staging upload URL was not issued by the server.');
               }
-              const { data: pubData } = supaClient.storage.from('library_files').getPublicUrl(storedName);
               uploadedRecords.push({
                 storedName,
                 token: uploadToken,
                 originalName: file.name,
-                size: file.size,
-                mimeType: file.type || 'application/octet-stream',
-                publicUrl: pubData ? pubData.publicUrl : ''
+                size: file.size
               });
             }
 
@@ -9761,22 +9771,31 @@
 
             submitBtnText.textContent = `Uploading (${i + 1}/${SELECTED_FILES.length}) ${file.name.substring(0, 16)}…`;
 
-            const { data: upData, error: upErr } = await supaClient.storage
-              .from('library_files')
-              .upload(storedName, file, { cacheControl: '3600', upsert: false });
-
-            if (upErr) {
-              throw new Error(`Supabase upload failed: ${upErr.message}. Make sure 'library_files' public bucket is created in Supabase.`);
+            if (authData.stagingBucket && authData.stagingKey && authData.signedUploadToken) {
+              const { error: upErr } = await supaClient.storage
+                .from(authData.stagingBucket)
+                .uploadToSignedUrl(authData.stagingKey, authData.signedUploadToken, file, { cacheControl: '3600' });
+              if (upErr) {
+                throw new Error(`Supabase staging upload failed: ${upErr.message}`);
+              }
+            } else if (authData.signedUploadUrl) {
+              const putRes = await fetch(authData.signedUploadUrl, {
+                method: 'PUT',
+                headers: { 'Content-Type': file.type || 'application/octet-stream' },
+                body: file
+              });
+              if (!putRes.ok) {
+                throw new Error(`Supabase staging upload failed with HTTP ${putRes.status}`);
+              }
+            } else {
+              throw new Error('Secure staging upload URL was not issued by the server.');
             }
 
-            const { data: pubData } = supaClient.storage.from('library_files').getPublicUrl(storedName);
             uploadedRecords.push({
               storedName,
               token: uploadToken,
               originalName: file.name,
-              size: file.size,
-              mimeType: file.type || 'application/octet-stream',
-              publicUrl: pubData ? pubData.publicUrl : ''
+              size: file.size
             });
           }
 

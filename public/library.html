@@ -8878,6 +8878,157 @@
       }
     };
 
+    async function uploadLibraryFilesWithFallback({ files, title = '', semester, subject, chapter = '', onProgress = null }) {
+      const list = Array.from(files || []);
+      const report = (msg) => {
+        if (typeof onProgress === 'function') onProgress(msg);
+      };
+
+      let supaClient = null;
+      try {
+        if (window.supabase) {
+          const cfgRes = await fetch('/api/auth/config');
+          if (cfgRes.ok) {
+            const cfg = await cfgRes.json();
+            if (cfg.url && cfg.key) {
+              supaClient = window.supabase.createClient(cfg.url, cfg.key);
+            }
+          }
+        }
+      } catch (_) {}
+
+      const uploadViaStandardEndpoint = async () => {
+        report(`Uploading ${list.length} file${list.length > 1 ? 's' : ''}…`);
+        const fd = new FormData();
+        for (const file of list) {
+          fd.append('files', file);
+        }
+        fd.append('title', title);
+        fd.append('semester', semester);
+        fd.append('subject', subject);
+        fd.append('chapter', chapter);
+
+        const res = await fetch('/api/files/upload', {
+          method: 'POST',
+          body: fd
+        });
+        if (res.status === 401) {
+          showAuthModal(true);
+          return { abortedAuth: true };
+        }
+        if (res.status === 413) {
+          throw new Error('Selected file exceeds the 4.5 MB standard upload limit while cloud staging is unavailable.');
+        }
+        const ct = res.headers.get('content-type') || '';
+        if (!ct.includes('application/json')) {
+          throw new Error(`Server returned status ${res.status}. Please try again.`);
+        }
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'Upload failed.');
+        return { uploadedCount: list.length };
+      };
+
+      if (supaClient) {
+        const uploadedRecords = [];
+        let shouldFallback = false;
+
+        for (let i = 0; i < list.length; i++) {
+          const file = list[i];
+          report(`Authorizing (${i + 1}/${list.length}) ${file.name.substring(0, 16)}…`);
+          const authRes = await fetch('/api/files/authorize-upload', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              filename: file.name,
+              size: file.size,
+              mimeType: file.type || 'application/octet-stream',
+              subject,
+              semester
+            })
+          });
+          if (authRes.status === 401) {
+            showAuthModal(true);
+            return { abortedAuth: true };
+          }
+          if (!authRes.ok) {
+            const authErr = await authRes.json().catch(() => ({}));
+            if (authRes.status === 503 || authErr.fallbackToStandardUpload) {
+              shouldFallback = true;
+              break;
+            }
+            throw new Error(authErr.message || 'Server rejected file upload authorization.');
+          }
+
+          const authData = await authRes.json();
+          const storedName = authData.storedName;
+          const uploadToken = authData.token;
+          report(`Uploading (${i + 1}/${list.length}) ${file.name.substring(0, 16)}…`);
+
+          try {
+            if (authData.stagingBucket && authData.stagingKey && authData.signedUploadToken) {
+              const { error: upErr } = await supaClient.storage
+                .from(authData.stagingBucket)
+                .uploadToSignedUrl(authData.stagingKey, authData.signedUploadToken, file, { cacheControl: '3600' });
+              if (upErr) {
+                throw new Error(upErr.message || 'Staging upload failed.');
+              }
+            } else if (authData.signedUploadUrl) {
+              const putRes = await fetch(authData.signedUploadUrl, {
+                method: 'PUT',
+                headers: { 'Content-Type': file.type || 'application/octet-stream' },
+                body: file
+              });
+              if (!putRes.ok) {
+                throw new Error(`Staging upload failed with HTTP ${putRes.status}`);
+              }
+            } else {
+              throw new Error('Secure staging upload URL was not issued by the server.');
+            }
+          } catch (stagingErr) {
+            const totalSize = list.reduce((sum, f) => sum + (f.size || 0), 0);
+            if (i === 0 && totalSize <= 4 * 1024 * 1024) {
+              shouldFallback = true;
+              break;
+            }
+            throw new Error(`Upload failed: ${stagingErr.message}`);
+          }
+
+          uploadedRecords.push({
+            storedName,
+            token: uploadToken,
+            originalName: file.name,
+            size: file.size
+          });
+        }
+
+        if (shouldFallback) {
+          return await uploadViaStandardEndpoint();
+        }
+
+        report('Saving details…');
+        const recRes = await fetch('/api/files/record-upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            files: uploadedRecords,
+            title,
+            semester,
+            subject,
+            chapter
+          })
+        });
+        if (recRes.status === 401) {
+          showAuthModal(true);
+          return { abortedAuth: true };
+        }
+        const recData = await recRes.json().catch(() => ({}));
+        if (!recRes.ok) throw new Error(recData.message || 'Failed to save uploaded note metadata.');
+        return { uploadedCount: uploadedRecords.length };
+      }
+
+      return await uploadViaStandardEndpoint();
+    }
+
     if (chapterQuickFileInput) {
       chapterQuickFileInput.addEventListener('change', async () => {
         const files = Array.from(chapterQuickFileInput.files || []);
@@ -8898,110 +9049,17 @@
         showToast(`Uploading ${validFiles.length} ${validFiles.length === 1 ? 'file' : 'files'}…`, 'loading');
 
         try {
-          let supaClient = null;
-          try {
-            if (window.supabase) {
-              const cfgRes = await fetch('/api/auth/config');
-              if (cfgRes.ok) {
-                const cfg = await cfgRes.json();
-                if (cfg.url && cfg.key) {
-                  supaClient = window.supabase.createClient(cfg.url, cfg.key);
-                }
-              }
+          const uploadRes = await uploadLibraryFilesWithFallback({
+            files: validFiles,
+            title: validFiles.length === 1 ? validFiles[0].name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ') : '',
+            semester,
+            subject,
+            chapter,
+            onProgress: (msg) => {
+              if (btnEl) btnEl.textContent = msg;
             }
-          } catch (_) {}
-
-          if (supaClient) {
-            const uploadedRecords = [];
-            for (let i = 0; i < validFiles.length; i++) {
-              const file = validFiles[i];
-              if (btnEl && validFiles.length > 1) {
-                btnEl.textContent = `Uploading ${i + 1} of ${validFiles.length}…`;
-              }
-              const authRes = await fetch('/api/files/authorize-upload', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  filename: file.name,
-                  size: file.size,
-                  mimeType: file.type || 'application/octet-stream',
-                  subject,
-                  semester
-                })
-              });
-              if (authRes.status === 401) {
-                showAuthModal(true);
-                return;
-              }
-              if (!authRes.ok) {
-                const authErr = await authRes.json().catch(() => ({}));
-                throw new Error(authErr.message || 'Server rejected file upload authorization.');
-              }
-              const authData = await authRes.json();
-              const storedName = authData.storedName;
-              const uploadToken = authData.token;
-
-              if (authData.stagingBucket && authData.stagingKey && authData.signedUploadToken) {
-                const { error: upErr } = await supaClient.storage
-                  .from(authData.stagingBucket)
-                  .uploadToSignedUrl(authData.stagingKey, authData.signedUploadToken, file, { cacheControl: '3600' });
-                if (upErr) {
-                  throw new Error(`Upload failed: ${upErr.message}`);
-                }
-              } else if (authData.signedUploadUrl) {
-                const putRes = await fetch(authData.signedUploadUrl, {
-                  method: 'PUT',
-                  headers: { 'Content-Type': file.type || 'application/octet-stream' },
-                  body: file
-                });
-                if (!putRes.ok) {
-                  throw new Error(`Upload failed with HTTP ${putRes.status}`);
-                }
-              } else {
-                throw new Error('Secure staging upload URL was not issued by the server.');
-              }
-              uploadedRecords.push({
-                storedName,
-                token: uploadToken,
-                originalName: file.name,
-                size: file.size
-              });
-            }
-
-            const recRes = await fetch('/api/files/record-upload', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                files: uploadedRecords,
-                title: validFiles.length === 1 ? validFiles[0].name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ') : '',
-                semester,
-                subject,
-                chapter
-              })
-            });
-            const recData = await recRes.json().catch(() => ({}));
-            if (!recRes.ok) throw new Error(recData.message || 'Failed to save uploaded note metadata.');
-          } else {
-            const fd = new FormData();
-            for (const file of validFiles) {
-              fd.append('files', file);
-            }
-            fd.append('title', validFiles.length === 1 ? validFiles[0].name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ') : '');
-            fd.append('semester', semester);
-            fd.append('subject', subject);
-            fd.append('chapter', chapter);
-
-            const res = await fetch('/api/files/upload', {
-              method: 'POST',
-              body: fd
-            });
-            if (res.status === 401) {
-              showAuthModal(true);
-              return;
-            }
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(data.message || 'Upload failed.');
-          }
+          });
+          if (uploadRes && uploadRes.abortedAuth) return;
 
           showToast(`${validFiles.length} ${validFiles.length === 1 ? 'file' : 'files'} uploaded`);
           await refreshLibraryData();
@@ -9711,154 +9769,27 @@
         return;
       }
 
-      const fd = new FormData();
-      for (const file of SELECTED_FILES) {
-        fd.append('files', file);
-      }
-      fd.append('title', modalTitleInput.value.trim());
-      fd.append('semester', modalSemesterSelect.value);
-      fd.append('subject', sub);
-      fd.append('chapter', chap || '');
-
       directUploadSubmit.disabled = true;
       submitBtnText.textContent = `Uploading ${SELECTED_FILES.length} file${SELECTED_FILES.length > 1 ? 's' : ''}…`;
       clearModalStatus();
 
       try {
-        let supaClient = null;
-        try {
-          if (window.supabase) {
-            const cfgRes = await fetch('/api/auth/config');
-            if (cfgRes.ok) {
-              const cfg = await cfgRes.json();
-              if (cfg.url && cfg.key) {
-                supaClient = window.supabase.createClient(cfg.url, cfg.key);
-              }
-            }
+        const uploadRes = await uploadLibraryFilesWithFallback({
+          files: SELECTED_FILES,
+          title: modalTitleInput.value.trim(),
+          semester: modalSemesterSelect.value,
+          subject: sub,
+          chapter: chap || '',
+          onProgress: (msg) => {
+            submitBtnText.textContent = msg;
           }
-        } catch (e) { }
+        });
+        if (uploadRes && uploadRes.abortedAuth) return;
 
-        if (supaClient) {
-          // Direct browser-to-Supabase Storage upload (bypasses Vercel 4.5MB limit completely)
-          const uploadedRecords = [];
-          for (let i = 0; i < SELECTED_FILES.length; i++) {
-            const file = SELECTED_FILES[i];
-            submitBtnText.textContent = `Authorizing (${i + 1}/${SELECTED_FILES.length}) ${file.name.substring(0, 16)}…`;
-            const authRes = await fetch('/api/files/authorize-upload', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                filename: file.name,
-                size: file.size,
-                mimeType: file.type || 'application/octet-stream',
-                subject: sub,
-                semester: modalSemesterSelect.value
-              })
-            });
-
-            if (authRes.status === 401) {
-              showAuthModal(true);
-              return;
-            }
-            if (!authRes.ok) {
-              const authErr = await authRes.json();
-              throw new Error(authErr.message || 'Server rejected file upload authorization.');
-            }
-
-            const authData = await authRes.json();
-            const storedName = authData.storedName;
-            const uploadToken = authData.token;
-
-            submitBtnText.textContent = `Uploading (${i + 1}/${SELECTED_FILES.length}) ${file.name.substring(0, 16)}…`;
-
-            if (authData.stagingBucket && authData.stagingKey && authData.signedUploadToken) {
-              const { error: upErr } = await supaClient.storage
-                .from(authData.stagingBucket)
-                .uploadToSignedUrl(authData.stagingKey, authData.signedUploadToken, file, { cacheControl: '3600' });
-              if (upErr) {
-                throw new Error(`Supabase staging upload failed: ${upErr.message}`);
-              }
-            } else if (authData.signedUploadUrl) {
-              const putRes = await fetch(authData.signedUploadUrl, {
-                method: 'PUT',
-                headers: { 'Content-Type': file.type || 'application/octet-stream' },
-                body: file
-              });
-              if (!putRes.ok) {
-                throw new Error(`Supabase staging upload failed with HTTP ${putRes.status}`);
-              }
-            } else {
-              throw new Error('Secure staging upload URL was not issued by the server.');
-            }
-
-            uploadedRecords.push({
-              storedName,
-              token: uploadToken,
-              originalName: file.name,
-              size: file.size
-            });
-          }
-
-          submitBtnText.textContent = 'Saving details…';
-          const recRes = await fetch('/api/files/record-upload', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              files: uploadedRecords,
-              title: modalTitleInput.value.trim(),
-              semester: modalSemesterSelect.value,
-              subject: sub,
-              chapter: chap || ''
-            })
-          });
-
-          if (recRes.status === 401) {
-            showAuthModal(true);
-            return;
-          }
-
-          const recData = await recRes.json();
-          if (!recRes.ok) throw new Error(recData.message || 'Failed to save upload metadata.');
-
-          closeDirectUploadModal();
-          showToast(`${uploadedRecords.length} ${uploadedRecords.length === 1 ? 'file' : 'files'} uploaded`);
-          await refreshLibraryData();
-        } else {
-          // Standard server fallback upload
-          const fd = new FormData();
-          for (const file of SELECTED_FILES) {
-            fd.append('files', file);
-          }
-          fd.append('title', modalTitleInput.value.trim());
-          fd.append('semester', modalSemesterSelect.value);
-          fd.append('subject', sub);
-          fd.append('chapter', chap || '');
-
-          const res = await fetch('/api/files/upload', {
-            method: 'POST',
-            body: fd
-          });
-
-          if (res.status === 401) {
-            showAuthModal(true);
-            return;
-          }
-
-          const ct = res.headers.get('content-type') || '';
-          let data = {};
-          if (ct.includes('application/json')) {
-            data = await res.json();
-          } else {
-            const text = await res.text();
-            throw new Error(`Server returned status ${res.status}. Please make sure you have restarted your server if changes were made.`);
-          }
-
-          if (!res.ok) throw new Error(data.message || 'Upload failed');
-
-          closeDirectUploadModal();
-          showToast(`${SELECTED_FILES.length} ${SELECTED_FILES.length === 1 ? 'file' : 'files'} uploaded`);
-          await refreshLibraryData();
-        }
+        closeDirectUploadModal();
+        const uploadedTotal = uploadRes ? uploadRes.uploadedCount : SELECTED_FILES.length;
+        showToast(`${uploadedTotal} ${uploadedTotal === 1 ? 'file' : 'files'} uploaded`);
+        await refreshLibraryData();
       } catch (err) {
         console.error('Direct upload error:', err);
         setModalStatus(err.message || 'Upload error. Please try again.', 'error');

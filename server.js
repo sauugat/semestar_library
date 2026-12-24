@@ -3522,6 +3522,7 @@ app.post('/api/files/authorize-upload', requireLogin, async (req, res) => {
     // Fail closed if storage admin client is unavailable when direct upload is requested
     await db.run("UPDATE upload_intents SET status = 'failed' WHERE id = ?", intentId).catch(() => {});
     return res.status(503).json({
+      fallbackToStandardUpload: true,
       message: 'Secure upload staging storage is temporarily unavailable. Please use standard upload or retry shortly.'
     });
   }

@@ -3173,6 +3173,7 @@ app.post('/api/files/upload', requireLogin, handleFileUpload, async (req, res) =
     ? { cohortId: null, semesterNo: null, audienceScope: 'all_students' }
     : await resolvePublishScope(db, academicCtx, req.body);
 
+  await blobStorage.ensureStorageSchema(db);
   const successfulFiles = [];
   const failedFiles = [];
 
@@ -3752,6 +3753,14 @@ app.post('/api/files/record-upload', requireLogin, async (req, res) => {
     }
   } catch (err) {
     console.error('Record upload persistence error:', err);
+    for (const item of verifiedPayloads) {
+      if (item && item.intent && item.intent.id) {
+        await db.run("UPDATE upload_intents SET status = 'failed' WHERE id = ? AND status = 'pending'", item.intent.id).catch(() => {});
+      }
+      if (item && item.stagingBucket && item.stagingKey) {
+        await blobStorage.deleteObject({ bucket: item.stagingBucket, key: item.stagingKey }).catch(() => {});
+      }
+    }
     return res.status(500).json({ message: 'Failed to save file metadata.' });
   }
 

@@ -165,3 +165,77 @@ test('/api/files/authorize-upload signals fallbackToStandardUpload on 503 and cl
     assert.match(html, /\/api\/files\/upload/);
   }
 });
+
+test('ensureStorageSchema upgrades legacy Postgres files/file_blobs tables (missing columns + varchar(100)) cleanly', async () => {
+  const { PGlite } = require('@electric-sql/pglite');
+  const blobStorage = require('../lib/blob-storage');
+  const pglite = new PGlite();
+
+  try {
+    await pglite.exec(`
+      CREATE TABLE file_blobs (
+        id SERIAL PRIMARY KEY,
+        filename VARCHAR(255) NOT NULL UNIQUE,
+        mimeType VARCHAR(100),
+        fileData BYTEA NOT NULL,
+        createdAt TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE files (
+        id SERIAL PRIMARY KEY,
+        storedName VARCHAR(255) NOT NULL,
+        originalName VARCHAR(255) NOT NULL,
+        title VARCHAR(255),
+        semester VARCHAR(50),
+        subject VARCHAR(100),
+        chapter VARCHAR(100),
+        uploadedBy VARCHAR(50) NOT NULL,
+        sizeBytes BIGINT NOT NULL,
+        uploadedAt TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        previewName VARCHAR(255),
+        cohort_id TEXT,
+        semester_no INTEGER,
+        audience_scope TEXT NOT NULL DEFAULT 'all_students'
+      );
+    `);
+
+    const pgAdapter = {
+      isPostgres: true,
+      async exec(sql) { return pglite.exec(sql); },
+      async all(sql, ...params) {
+        let idx = 0;
+        const r = await pglite.query(sql.replace(/\?/g, () => `$${++idx}`), params);
+        return r.rows;
+      },
+      async get(sql, ...params) {
+        let idx = 0;
+        const r = await pglite.query(sql.replace(/\?/g, () => `$${++idx}`), params);
+        return r.rows[0] || null;
+      },
+      async run(sql, ...params) {
+        let idx = 0;
+        const r = await pglite.query(sql.replace(/\?/g, () => `$${++idx}`), params);
+        return { lastInsertRowid: r.rows?.[0]?.id ?? null, changes: r.rowCount || 0 };
+      }
+    };
+
+    await blobStorage.ensureStorageSchema(pgAdapter);
+
+    const longChapter = 'Unit 1: ' + 'Long Chapter Name '.repeat(8); // >140 chars
+    const storedName = 'legacy_pg_test_' + Date.now() + '.pdf';
+    const saveRes = await blobStorage.saveBlob(pgAdapter, storedName, Buffer.from('%PDF-1.4\n'), 'application/pdf', {
+      originalSize: 9,
+      storedSize: 9,
+      compressionMethod: 'none'
+    });
+    assert.equal(saveRes.ok, true);
+
+    const insRes = await pgAdapter.run(`
+      INSERT INTO files (storedName, originalName, title, semester, subject, chapter, uploadedBy, sizeBytes, uploadedAt, previewName, cohort_id, semester_no, audience_scope, original_size, stored_size, compression_method, mime_type)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      RETURNING id
+    `, storedName, 'chapter1web.pdf', 'chapter1web', 'Semester III', 'Web Technology II', longChapter, '12345678', 9, new Date().toISOString(), null, null, 3, 'all_students', 9, 9, 'none', 'application/pdf');
+    assert.ok(insRes.lastInsertRowid > 0);
+  } finally {
+    await pglite.close();
+  }
+});

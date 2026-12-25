@@ -1436,7 +1436,7 @@ async function verifyStartupReady() {
     try {
       if (isPostgres && pgPool) {
         const res = await pgPool.query(
-          "SELECT to_regclass('public.students') AS students_tbl, to_regclass('public.posts') AS posts_tbl, to_regclass('public.exam_configurations') AS exam_cfg_tbl, to_regclass('public.student_marks') AS student_marks_tbl, to_regclass('public.marks_audit_logs') AS marks_audit_tbl, to_regclass('public.advertisements') AS ads_tbl, to_regclass('public.syllabus_topic_progress') AS syllabus_progress_tbl, to_regclass('public.syllabus_user_topics') AS syllabus_topics_tbl, to_regclass('public.syllabus_user_topic_orders') AS syllabus_topic_orders_tbl"
+          "SELECT to_regclass('public.students') AS students_tbl, to_regclass('public.posts') AS posts_tbl, to_regclass('public.exam_configurations') AS exam_cfg_tbl, to_regclass('public.student_marks') AS student_marks_tbl, to_regclass('public.marks_audit_logs') AS marks_audit_tbl, to_regclass('public.advertisements') AS ads_tbl, to_regclass('public.syllabus_topic_progress') AS syllabus_progress_tbl, to_regclass('public.syllabus_user_topics') AS syllabus_topics_tbl, to_regclass('public.syllabus_user_topic_orders') AS syllabus_topic_orders_tbl, to_regclass('public.upload_intents') AS upload_intents_tbl, (SELECT COUNT(*)::int FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'files' AND column_name IN ('original_size', 'stored_size', 'compression_method', 'mime_type')) AS files_opt_cols, (SELECT COUNT(*)::int FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'file_blobs' AND column_name IN ('original_size', 'stored_size', 'compression_method', 'storage_provider')) AS blob_opt_cols, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'files' AND column_name IN ('subject', 'chapter', 'semester') AND data_type = 'character varying') AS files_has_narrow_varchar"
         );
         const row = res.rows && res.rows[0];
         if (row && row.students_tbl && row.posts_tbl) {
@@ -1451,6 +1451,10 @@ async function verifyStartupReady() {
           if (!row.syllabus_progress_tbl || !row.syllabus_topics_tbl || !row.syllabus_topic_orders_tbl) {
             const { ensureSyllabusProgressSchema } = require('./lib/syllabus-progress');
             await ensureSyllabusProgressSchema({ exec, isPostgres });
+          }
+          if (!row.upload_intents_tbl || Number(row.files_opt_cols) < 4 || Number(row.blob_opt_cols) < 4 || row.files_has_narrow_varchar) {
+            const { ensureStorageSchema } = require('./lib/blob-storage');
+            await ensureStorageSchema({ exec, all, isPostgres });
           }
           return { ready: true, mode: "fast-check" };
         }

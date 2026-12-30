@@ -47,7 +47,9 @@
   <link rel="stylesheet" href="style.v4.css?v=25">
   <link rel="stylesheet" href="chatbot.css?v=25">
   <link rel="stylesheet" href="auth-modal.css?v=25">
+  <link rel="stylesheet" href="/css/file-ai-widget.css?v=1">
   <script src="auth-modal.js?v=27" defer></script>
+  <script src="/js/file-ai-widget.js?v=1" defer></script>
   <script src="syllabus-helper.js?v=28"></script>
   <script src="/academic-context.js"></script>
   <style>
@@ -7857,7 +7859,7 @@
         }
         return;
       }
-      const rawUrl = `/api/files/${fileId}/view`;
+      const rawUrl = `/viewer.html?id=${encodeURIComponent(fileId)}`;
       const finalUrl = window.SemesterAuth && typeof window.SemesterAuth.attachAuthTokenToUrl === 'function'
         ? window.SemesterAuth.attachAuthTokenToUrl(rawUrl)
         : rawUrl;
@@ -7954,7 +7956,22 @@
 
       const extLink = document.getElementById('previewExternalLink');
       if (extLink) {
-        extLink.href = viewUrl;
+        const rawViewerUrl = `/viewer.html?id=${encodeURIComponent(f.id)}`;
+        extLink.href = window.SemesterAuth && typeof window.SemesterAuth.attachAuthTokenToUrl === 'function'
+          ? window.SemesterAuth.attachAuthTokenToUrl(rawViewerUrl)
+          : rawViewerUrl;
+      }
+
+      if (window.FileAiWidget && typeof window.FileAiWidget.setFile === 'function') {
+        window.FileAiWidget.setFile({
+          id: f.id,
+          title: f.title || f.originalName || 'Study Note',
+          originalName: f.originalName || '',
+          subject: f.subject || (CURRENT_DRAWER_COURSE ? CURRENT_DRAWER_COURSE.title : ''),
+          chapter: f.chapter || ''
+        }, {
+          visible: document.body.classList.contains('reader-fullscreen')
+        });
       }
 
       const dlLink = document.getElementById('previewDownloadLink');
@@ -8167,6 +8184,9 @@
       const workspace = document.getElementById('drawerWorkspace');
       if (workspace) workspace.classList.remove('fullscreen-preview', 'reading-file');
       document.body.classList.remove('reader-active', 'reader-fullscreen');
+      if (window.FileAiWidget && typeof window.FileAiWidget.setVisible === 'function') {
+        window.FileAiWidget.setVisible(false);
+      }
       resetPreviewZoom();
       syncPreviewHeaderToVisualViewport();
       updateFullscreenIcon(false);
@@ -8213,6 +8233,9 @@
       if (!workspace) return;
       const isFull = workspace.classList.toggle('fullscreen-preview');
       document.body.classList.toggle('reader-fullscreen', isFull);
+      if (window.FileAiWidget && typeof window.FileAiWidget.setVisible === 'function') {
+        window.FileAiWidget.setVisible(isFull);
+      }
       updateFullscreenIcon(isFull);
       syncPreviewHeaderToVisualViewport();
       if (PDF_ZOOM_SCALE !== 1) {
@@ -8851,6 +8874,10 @@
           document.querySelectorAll('.chapter-menu-wrap.open').forEach(el => el.classList.remove('open'));
           document.querySelectorAll('.clean-unit-row.menu-open').forEach(el => el.classList.remove('menu-open'));
           closeAllFileMenus();
+          return;
+        }
+        if (window.FileAiWidget && typeof window.FileAiWidget.isOpen === 'function' && window.FileAiWidget.isOpen()) {
+          window.FileAiWidget.setOpen(false);
           return;
         }
         const workspace = document.getElementById('drawerWorkspace');

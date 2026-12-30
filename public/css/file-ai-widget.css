@@ -1,0 +1,579 @@
+/* ==========================================================================
+   Floating PDF AI Assistant Widget — Cute, Minimal & Smooth Animations
+   Shown in fullscreen PDF reader (library/plus2) and standalone /viewer.html
+   ========================================================================== */
+
+:root {
+  --fai-bg: #ffffff;
+  --fai-surface: #f6f6f7;
+  --fai-border: #e4e4e7;
+  --fai-text: #09090b;
+  --fai-muted: #71717a;
+  --fai-accent: #111113;
+  --fai-accent-text: #ffffff;
+  --fai-user-bg: #111113;
+  --fai-user-text: #ffffff;
+  --fai-bot-bg: #f1f1f3;
+  --fai-bot-text: #18181b;
+  --fai-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.28), 0 4px 16px rgba(0, 0, 0, 0.08);
+  --fai-fab-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.18) inset;
+}
+
+[data-theme="dark"],
+html.dark,
+body.dark-mode {
+  --fai-bg: #111113;
+  --fai-surface: #18181b;
+  --fai-border: #2a2a2e;
+  --fai-text: #f5f5f7;
+  --fai-muted: #9a9aa0;
+  --fai-accent: #f5f5f7;
+  --fai-accent-text: #09090b;
+  --fai-user-bg: #f5f5f7;
+  --fai-user-text: #09090b;
+  --fai-bot-bg: #1f1f23;
+  --fai-bot-text: #f4f4f5;
+  --fai-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --fai-fab-shadow: 0 14px 32px -6px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.18) inset;
+}
+
+/* Keyframes */
+@keyframes faiFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes faiPulseRing {
+  0% { transform: scale(1); opacity: 0.45; }
+  75%, 100% { transform: scale(1.38); opacity: 0; }
+}
+
+@keyframes faiSparkle {
+  0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.9; }
+  50% { transform: scale(1.25) rotate(18deg); opacity: 1; }
+}
+
+@keyframes faiBlink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.12); }
+}
+
+@keyframes faiMsgIn {
+  0% { opacity: 0; transform: translateY(10px) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes faiDotBounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+  30% { transform: translateY(-5px); opacity: 1; }
+}
+
+/* Root Container (hidden by default unless fullscreen reader or standalone viewer) */
+.fai-root {
+  position: fixed;
+  right: 20px;
+  bottom: max(20px, env(safe-area-inset-bottom, 20px));
+  z-index: 1500;
+  pointer-events: none;
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  opacity: 0;
+  transform: translateY(14px) scale(0.92);
+  transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1), transform 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.fai-root.is-visible {
+  pointer-events: auto;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* Floating Cute Launcher Pill */
+@keyframes faiMascotBob {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  25% { transform: translateY(-2px) rotate(-4deg); }
+  75% { transform: translateY(-2px) rotate(4deg); }
+}
+
+.fai-fab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 48px;
+  padding: 0 18px 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: var(--fai-accent);
+  color: var(--fai-accent-text);
+  box-shadow: var(--fai-fab-shadow);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease, opacity 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fai-fab::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 2px solid var(--fai-accent);
+  opacity: 0;
+  pointer-events: none;
+  animation: faiPulseRing 3.2s ease-out infinite;
+}
+
+.fai-fab:hover {
+  animation-play-state: paused;
+  transform: translateY(-3px) scale(1.05);
+}
+
+.fai-fab:active {
+  transform: translateY(0) scale(0.96);
+}
+
+.fai-root.is-open .fai-fab {
+  animation: none;
+  padding: 0;
+  width: 48px;
+  justify-content: center;
+}
+
+.fai-root.is-open .fai-fab::before {
+  animation: none;
+  opacity: 0;
+}
+
+.fai-root.is-open .fai-fab-label,
+.fai-root.is-open .fai-fab-mascot {
+  display: none;
+}
+
+.fai-fab-close-icon {
+  display: none;
+}
+
+.fai-root.is-open .fai-fab-close-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Cute Blinking Mascot Avatar */
+.fai-fab-mascot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+  animation: faiMascotBob 3.6s ease-in-out infinite;
+}
+
+[data-theme="dark"] .fai-fab-mascot,
+html.dark .fai-fab-mascot,
+body.dark-mode .fai-fab-mascot {
+  background: rgba(9, 9, 11, 0.12);
+}
+
+.fai-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: faiBlink 4.2s ease-in-out infinite;
+}
+
+.fai-spark {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: faiSparkle 2.4s ease-in-out infinite;
+}
+
+/* Pop-up Floating Chat Box */
+.fai-panel {
+  position: absolute;
+  right: 0;
+  bottom: 60px;
+  width: 356px;
+  max-width: calc(100vw - 32px);
+  height: 468px;
+  max-height: calc(100dvh - 150px);
+  background: var(--fai-bg);
+  color: var(--fai-text);
+  border: 1px solid var(--fai-border);
+  border-radius: 22px;
+  box-shadow: var(--fai-shadow);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transform-origin: bottom right;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(16px) scale(0.84);
+  transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1),
+              visibility 0.24s ease;
+}
+
+.fai-root.is-open .fai-panel {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+
+/* Panel Header */
+.fai-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 14px 12px;
+  border-bottom: 1px solid var(--fai-border);
+  background: var(--fai-bg);
+  flex-shrink: 0;
+}
+
+.fai-head-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.fai-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  background: var(--fai-accent);
+  color: var(--fai-accent-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.fai-head-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.fai-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  color: var(--fai-text);
+}
+
+.fai-subtitle {
+  margin: 2px 0 0;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--fai-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fai-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.fai-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--fai-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+
+.fai-icon-btn:hover {
+  background: var(--fai-bot-bg);
+  color: var(--fai-text);
+  transform: scale(1.06);
+}
+
+/* Messages Scroll Area */
+.fai-messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--fai-surface);
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.fai-welcome {
+  margin: auto 0;
+  text-align: center;
+  padding: 8px 6px;
+  animation: faiMsgIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.fai-welcome-badge {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  margin: 0 auto 10px;
+  background: var(--fai-accent);
+  color: var(--fai-accent-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: faiFloat 3.4s ease-in-out infinite;
+}
+
+.fai-welcome h4 {
+  margin: 0 0 4px;
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--fai-text);
+}
+
+.fai-welcome p {
+  margin: 0 0 14px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--fai-muted);
+}
+
+.fai-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.fai-chip {
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--fai-border);
+  background: var(--fai-bg);
+  color: var(--fai-text);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.16s ease, background 0.16s ease;
+}
+
+.fai-chip:hover {
+  transform: translateY(-2px) scale(1.03);
+  border-color: var(--fai-text);
+}
+
+.fai-msg {
+  max-width: 86%;
+  padding: 9px 12px;
+  border-radius: 16px;
+  font-size: 12.8px;
+  line-height: 1.48;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+  animation: faiMsgIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.fai-msg.user {
+  align-self: flex-end;
+  background: var(--fai-user-bg);
+  color: var(--fai-user-text);
+  border-bottom-right-radius: 5px;
+}
+
+.fai-msg.assistant {
+  align-self: flex-start;
+  background: var(--fai-bot-bg);
+  color: var(--fai-bot-text);
+  border-bottom-left-radius: 5px;
+  border: 1px solid var(--fai-border);
+}
+
+.fai-msg.error {
+  align-self: flex-start;
+  background: rgba(220, 38, 38, 0.1);
+  color: #dc2626;
+  border: 1px solid rgba(220, 38, 38, 0.24);
+  border-bottom-left-radius: 5px;
+}
+
+[data-theme="dark"] .fai-msg.error,
+html.dark .fai-msg.error,
+body.dark-mode .fai-msg.error {
+  color: #fca5a5;
+}
+
+.fai-msg p {
+  margin: 0 0 6px;
+}
+
+.fai-msg p:last-child {
+  margin-bottom: 0;
+}
+
+.fai-msg ul {
+  margin: 4px 0 6px;
+  padding-left: 17px;
+}
+
+.fai-msg ul:last-child {
+  margin-bottom: 0;
+}
+
+.fai-msg li {
+  margin-bottom: 2px;
+}
+
+.fai-msg code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(127, 127, 127, 0.18);
+}
+
+/* Cute Bouncing 3-Dot Typing Indicator */
+.fai-typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 2px;
+}
+
+.fai-typing span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: faiDotBounce 1.1s ease-in-out infinite;
+}
+
+.fai-typing span:nth-child(2) { animation-delay: 0.15s; }
+.fai-typing span:nth-child(3) { animation-delay: 0.3s; }
+
+/* Composer Input Bar */
+.fai-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--fai-border);
+  background: var(--fai-bg);
+  flex-shrink: 0;
+}
+
+.fai-input {
+  flex: 1;
+  min-width: 0;
+  max-height: 92px;
+  min-height: 36px;
+  padding: 8px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--fai-border);
+  background: var(--fai-surface);
+  color: var(--fai-text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.38;
+  resize: none;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.fai-input:focus {
+  border-color: var(--fai-text);
+}
+
+.fai-input::placeholder {
+  color: var(--fai-muted);
+}
+
+.fai-send {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: var(--fai-accent);
+  color: var(--fai-accent-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.16s ease;
+}
+
+.fai-send:hover:not(:disabled) {
+  transform: scale(1.08);
+}
+
+.fai-send:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.fai-send:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .fai-root {
+    right: 12px;
+    bottom: max(14px, env(safe-area-inset-bottom, 14px));
+  }
+
+  .fai-panel {
+    position: absolute;
+    right: 0;
+    left: auto;
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
+    bottom: 58px;
+    height: min(440px, calc(100dvh - 140px));
+  }
+
+  .fai-input {
+    font-size: 16px; /* Prevent iOS Safari zoom on input focus */
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fai-fab,
+  .fai-fab::before,
+  .fai-fab-mascot,
+  .fai-eye,
+  .fai-spark,
+  .fai-welcome-badge,
+  .fai-msg,
+  .fai-typing span {
+    animation: none !important;
+  }
+  .fai-root,
+  .fai-panel,
+  .fai-fab {
+    transition: opacity 0.15s ease !important;
+  }
+}

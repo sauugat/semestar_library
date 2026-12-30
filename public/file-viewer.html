@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <script src="/theme.js?v=29"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Document Viewer — Semester Library</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/file-ai-widget.css?v=1">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem('plus2_theme') || localStorage.getItem('theme');
+        var t = (s === 'dark' || s === 'light') ? s : 'light';
+        document.documentElement.setAttribute('data-theme', t);
+        document.documentElement.classList.toggle('dark', t === 'dark');
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f172a;
+      font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    /* Fixed header separated from scrollable PDF viewport */
+    .fv-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 60px;
+      padding: 0 16px;
+      background: #0b0f19;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: #f8fafc;
+      z-index: 1200;
+      transform-origin: top left;
+      will-change: transform;
+    }
+
+    .fv-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .fv-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: #27272a;
+      color: #f5f5f7;
+      letter-spacing: 0.03em;
+      flex-shrink: 0;
+    }
+
+    .fv-titles {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .fv-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .fv-sub {
+      margin: 2px 0 0;
+      font-size: 11px;
+      color: #94a3b8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .fv-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .fv-zoom {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .fv-zoom-btn {
+      min-width: 26px;
+      height: 26px;
+      padding: 0 6px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .fv-zoom-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+    }
+
+    .fv-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .fv-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+    }
+
+    .fv-btn.primary {
+      background: #ffffff;
+      border-color: #ffffff;
+      color: #09090b;
+    }
+
+    .fv-body {
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      padding-top: 60px;
+      overflow: hidden;
+      background: #0f172a;
+    }
+
+    .fv-scroll {
+      width: 100%;
+      height: 100%;
+      overflow: auto;
+      position: relative;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+
+    .fv-sizer {
+      position: relative;
+      min-width: 100%;
+      min-height: 100%;
+      width: 100%;
+      height: 100%;
+    }
+
+    .fv-zoom-viewport {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      transform-origin: top left;
+      will-change: transform;
+    }
+
+    .fv-iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+      background: #ffffff;
+    }
+
+    .fv-img-wrap {
+      width: 100%;
+      height: 100%;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: #0b0f19;
+    }
+
+    .fv-img-wrap img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 8px;
+    }
+
+    .fv-error {
+      display: none;
+      height: 100%;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      color: #e2e8f0;
+    }
+
+    .fv-error-card {
+      max-width: 420px;
+      padding: 28px 24px;
+      border-radius: 18px;
+      background: #18181b;
+      border: 1px solid #27272a;
+    }
+
+    .fv-error-card h2 {
+      margin: 0 0 8px;
+      font-size: 18px;
+    }
+
+    .fv-error-card p {
+      margin: 0;
+      font-size: 13px;
+      color: #a1a1aa;
+    }
+
+    @media (max-width: 700px) {
+      .fv-zoom,
+      .fv-text-desktop {
+        display: none;
+      }
+      .fv-header {
+        padding: 0 12px;
+      }
+      .fv-btn {
+        padding: 7px 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="fv-header" id="fvHeader">
+    <div class="fv-info">
+      <span class="fv-badge" id="fvBadge">DOC</span>
+      <div class="fv-titles">
+        <h1 class="fv-title" id="fvTitle">Loading document…</h1>
+        <p class="fv-sub" id="fvSub">Semester Library</p>
+      </div>
+    </div>
+    <div class="fv-actions">
+      <div class="fv-zoom" aria-label="Zoom controls">
+        <button type="button" class="fv-zoom-btn" id="fvZoomOut" aria-label="Zoom out">&minus;</button>
+        <button type="button" class="fv-zoom-btn" id="fvZoomReset" aria-label="Reset zoom">100%</button>
+        <button type="button" class="fv-zoom-btn" id="fvZoomIn" aria-label="Zoom in">+</button>
+      </div>
+      <a href="#" class="fv-btn" id="fvRawLink" target="_blank" rel="noopener" title="Open raw file">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        <span class="fv-text-desktop">Raw</span>
+      </a>
+      <a href="#" class="fv-btn primary" id="fvDownloadLink" download title="Download file">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span class="fv-text-desktop">Download</span>
+      </a>
+    </div>
+  </header>
+
+  <main class="fv-body" id="fvBody">
+    <div class="fv-scroll" id="fvScroll">
+      <div class="fv-sizer" id="fvSizer">
+        <div class="fv-zoom-viewport" id="fvZoomViewport">
+          <iframe class="fv-iframe" id="fvIframe" title="Document Viewer" src="about:blank"></iframe>
+          <div class="fv-img-wrap" id="fvImgWrap"><img id="fvImg" src="" alt="Document"></div>
+        </div>
+      </div>
+    </div>
+    <div class="fv-error" id="fvError">
+      <div class="fv-error-card">
+        <h2 id="fvErrorTitle">Document unavailable</h2>
+        <p id="fvErrorMsg">Could not load this file.</p>
+      </div>
+    </div>
+  </main>
+
+  <script src="/auth.js?v=29"></script>
+  <script src="/js/file-ai-widget.js?v=1"></script>
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const fileId = parseInt(params.get('id'), 10);
+      const urlToken = params.get('token') || '';
+
+      let zoomScale = 1;
+      let gestureBase = 1;
+
+      const header = document.getElementById('fvHeader');
+      const body = document.getElementById('fvBody');
+      const scroller = document.getElementById('fvScroll');
+      const sizer = document.getElementById('fvSizer');
+      const zoomVp = document.getElementById('fvZoomViewport');
+      const zoomResetBtn = document.getElementById('fvZoomReset');
+
+      function applyZoom(next) {
+        zoomScale = Math.max(0.5, Math.min(3, Math.round(next * 100) / 100));
+        zoomResetBtn.textContent = `${Math.round(zoomScale * 100)}%`;
+        if (zoomScale === 1) {
+          zoomVp.style.transform = '';
+          zoomVp.style.width = '100%';
+          zoomVp.style.height = '100%';
+          sizer.style.width = '100%';
+          sizer.style.height = '100%';
+          return;
+        }
+        const bw = scroller.clientWidth;
+        const bh = scroller.clientHeight;
+        if (bw > 0 && bh > 0) {
+          zoomVp.style.width = `${bw}px`;
+          zoomVp.style.height = `${bh}px`;
+          sizer.style.width = `${Math.round(bw * zoomScale)}px`;
+          sizer.style.height = `${Math.round(bh * zoomScale)}px`;
+        }
+        zoomVp.style.transform = `scale(${zoomScale})`;
+      }
+
+      function syncHeaderToVV() {
+        if (!window.visualViewport) return;
+        const vv = window.visualViewport;
+        if (vv.scale > 1.01) {
+          header.style.width = `${Math.round(vv.width * vv.scale)}px`;
+          header.style.transform = `translate3d(${vv.offsetLeft}px, ${vv.offsetTop}px, 0) scale(${1 / vv.scale})`;
+        } else {
+          header.style.transform = '';
+          header.style.width = '';
+        }
+      }
+
+      document.getElementById('fvZoomOut').addEventListener('click', () => applyZoom(zoomScale - 0.25));
+      document.getElementById('fvZoomIn').addEventListener('click', () => applyZoom(zoomScale + 0.25));
+      zoomResetBtn.addEventListener('click', () => {
+        applyZoom(1);
+        scroller.scrollTop = 0;
+        scroller.scrollLeft = 0;
+      });
+
+      body.addEventListener('wheel', (e) => {
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          applyZoom(zoomScale - e.deltaY * 0.008);
+        }
+      }, { passive: false });
+      body.addEventListener('gesturestart', (e) => { e.preventDefault(); gestureBase = zoomScale; }, { passive: false });
+      body.addEventListener('gesturechange', (e) => { e.preventDefault(); applyZoom(gestureBase * (e.scale || 1)); }, { passive: false });
+
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', syncHeaderToVV);
+        window.visualViewport.addEventListener('scroll', syncHeaderToVV);
+      }
+      window.addEventListener('resize', () => {
+        if (zoomScale !== 1) applyZoom(zoomScale);
+        syncHeaderToVV();
+      });
+
+      function badgeFor(name) {
+        const ext = (String(name || '').split('.').pop() || '').toLowerCase();
+        if (ext === 'pdf') return 'PDF';
+        if (['ppt', 'pptx'].includes(ext)) return 'PPT';
+        if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'].includes(ext)) return 'IMG';
+        if (['zip', 'rar', '7z'].includes(ext)) return 'ZIP';
+        return 'DOC';
+      }
+
+      function showErr(title, msg) {
+        document.getElementById('fvScroll').style.display = 'none';
+        const err = document.getElementById('fvError');
+        err.style.display = 'flex';
+        document.getElementById('fvErrorTitle').textContent = title;
+        document.getElementById('fvErrorMsg').textContent = msg;
+      }
+
+      async function boot() {
+        if (!fileId || Number.isNaN(fileId)) {
+          showErr('Missing file ID', 'Open this viewer from the library so it knows which file to display.');
+          return;
+        }
+        const headers = { Accept: 'application/json' };
+        if (urlToken) headers.Authorization = `Bearer ${urlToken}`;
+
+        const res = await fetch(`/api/files/${fileId}`, { headers });
+        if (!res.ok) {
+          showErr(res.status === 401 ? 'Sign in required' : 'File not found',
+            res.status === 401 ? 'Please sign in to view this study material.' : 'This file may have been removed.');
+          return;
+        }
+
+        const f = await res.json();
+        const title = f.title || f.originalName || 'Study Note';
+        const badge = badgeFor(f.originalName || title);
+        document.title = `${title} — Semester Library`;
+        document.getElementById('fvBadge').textContent = badge;
+        document.getElementById('fvTitle').textContent = title;
+        document.getElementById('fvSub').textContent = [f.subject, f.chapter, f.uploaderName ? `By ${f.uploaderName}` : ''].filter(Boolean).join(' · ') || 'Semester Library';
+
+        let viewUrl = `/api/files/${fileId}/view`;
+        let downloadUrl = `/api/files/${fileId}/download`;
+        if (urlToken) {
+          viewUrl += `?token=${encodeURIComponent(urlToken)}`;
+          downloadUrl += `?token=${encodeURIComponent(urlToken)}`;
+        } else if (window.SemesterAuth && typeof window.SemesterAuth.attachAuthTokenToUrl === 'function') {
+          viewUrl = window.SemesterAuth.attachAuthTokenToUrl(viewUrl);
+          downloadUrl = window.SemesterAuth.attachAuthTokenToUrl(downloadUrl);
+        }
+
+        document.getElementById('fvRawLink').href = viewUrl;
+        const dl = document.getElementById('fvDownloadLink');
+        dl.href = downloadUrl;
+        dl.setAttribute('download', f.originalName || 'file');
+
+        if (badge === 'IMG') {
+          document.getElementById('fvIframe').style.display = 'none';
+          document.getElementById('fvImgWrap').style.display = 'flex';
+          document.getElementById('fvImg').src = viewUrl;
+        } else {
+          document.getElementById('fvIframe').src = `${viewUrl}#toolbar=1&navpanes=0`;
+        }
+
+        if (window.FileAiWidget) {
+          window.FileAiWidget.setFile({
+            id: f.id,
+            title,
+            originalName: f.originalName,
+            subject: f.subject,
+            chapter: f.chapter
+          }, {
+            visible: true,
+            authToken: urlToken || null
+          });
+        }
+      }
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && window.FileAiWidget && window.FileAiWidget.isOpen()) {
+          window.FileAiWidget.setOpen(false);
+        }
+      });
+
+      boot().catch(() => showErr('Could not load file', 'Please refresh and try again.'));
+    })();
+  </script>
+</body>
+</html>

@@ -143,7 +143,34 @@ test('+2 routes, upload permissions, and BIT vs +2 note isolation work end-to-en
   const plus2CleanRes = await fetch(`${baseUrl}/plus2`);
   assert.equal(plus2CleanRes.status, 200);
 
-  // Teacher uploads Physics note in +2 even though teacher_subjects only has BIT BCT111
+  // Insert admin account for +2 upload/management (admin-only)
+  await db.run(
+    `INSERT INTO students (studentId, name, email, role, passwordHash, semester, department, account_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    'p2_admin_1', 'Admin P2', 'a_p2@gandaki.edu.np', 'admin', bcrypt.hashSync(teacherPass, 10), null, 'BIT', 'active'
+  );
+  const adminToken = await login('p2_admin_1', teacherPass);
+
+  // Teacher is blocked (403) from uploading to +2
+  const teacherPhyForm = new FormData();
+  teacherPhyForm.append('files', new Blob(['teacher attempt'], { type: 'application/pdf' }), 'teacher_phy.pdf');
+  teacherPhyForm.append('semester', '+2');
+  teacherPhyForm.append('subject', 'Physics');
+  const teacherPhyUp = await fetch(`${baseUrl}/api/files/upload`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${teacherToken}` },
+    body: teacherPhyForm
+  });
+  assert.equal(teacherPhyUp.status, 403);
+
+  // Teacher is also blocked (403) from authorize-upload for +2 (even without subject)
+  const teacherAuthUp = await fetch(`${baseUrl}/api/files/authorize-upload`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${teacherToken}` },
+    body: JSON.stringify({ filename: 'test.pdf', size: 123, mimeType: 'application/pdf', semester: '+2' })
+  });
+  assert.equal(teacherAuthUp.status, 403);
+
+  // Admin uploads Physics note in +2
   const formPhy = new FormData();
   formPhy.append('files', new Blob(['fluid mechanics notes'], { type: 'application/pdf' }), 'fluid_mechanics.pdf');
   formPhy.append('title', 'Fluid Statics Ch 3');
@@ -152,7 +179,7 @@ test('+2 routes, upload permissions, and BIT vs +2 note isolation work end-to-en
   formPhy.append('chapter', 'Chapter 3: Fluid Statics');
   const upPhy = await fetch(`${baseUrl}/api/files/upload`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${teacherToken}` },
+    headers: { Authorization: `Bearer ${adminToken}` },
     body: formPhy
   });
   assert.equal(upPhy.status, 200);
@@ -174,12 +201,18 @@ test('+2 routes, upload permissions, and BIT vs +2 note isolation work end-to-en
   });
   assert.equal(stuUp.status, 403);
 
+  // Teacher cannot edit or delete +2 notes uploaded by admin
+  assert.equal((await fetch(`${baseUrl}/api/files/${phyFileId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${teacherToken}` },
+    body: JSON.stringify({ title: 'Teacher Rename Blocked' })
+  })).status, 403);
+  assert.equal((await fetch(`${baseUrl}/api/files/${phyFileId}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${teacherToken}` }
+  })).status, 403);
+
   // Also upload a non-+2 BIT file (via admin) to verify unauthenticated callers cannot access BIT notes
-  await db.run(
-    `INSERT INTO students (studentId, name, email, role, passwordHash, semester, department, account_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    'p2_admin_1', 'Admin P2', 'a_p2@gandaki.edu.np', 'admin', bcrypt.hashSync(teacherPass, 10), null, 'BIT', 'active'
-  );
-  const adminToken = await login('p2_admin_1', teacherPass);
   const bitAdminForm = new FormData();
   bitAdminForm.append('files', new Blob(['bit private notes'], { type: 'application/pdf' }), 'bit_secret.pdf');
   bitAdminForm.append('title', 'BIT Secret Note');
@@ -247,14 +280,14 @@ test('+2 routes, upload permissions, and BIT vs +2 note isolation work end-to-en
   guestUploadForm.append('subject', 'Physics');
   assert.equal((await fetch(`${baseUrl}/api/files/upload`, { method: 'POST', body: guestUploadForm })).status, 401);
 
-  // Also test office-preview-url allows public +2 PPTX and stays 401 on BIT PPTX
+  // Also test office-preview-url allows public +2 PPTX (uploaded by admin) and stays 401 on BIT PPTX
   const pptForm = new FormData();
   pptForm.append('files', new Blob(['fake ppt'], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }), 'slides.pptx');
   pptForm.append('semester', '+2');
   pptForm.append('subject', 'Physics');
   const pptUp = await fetch(`${baseUrl}/api/files/upload`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${teacherToken}` },
+    headers: { Authorization: `Bearer ${adminToken}` },
     body: pptForm
   });
   assert.equal(pptUp.status, 200);
@@ -263,7 +296,7 @@ test('+2 routes, upload permissions, and BIT vs +2 note isolation work end-to-en
   assert.equal(guestOfficeRes.status, 200);
   await fetch(`${baseUrl}/api/files/${pptFileId}`, {
     method: 'DELETE',
-    headers: { Authorization: `Bearer ${teacherToken}` }
+    headers: { Authorization: `Bearer ${adminToken}` }
   });
   await fetch(`${baseUrl}/api/files/${bitFileId}`, {
     method: 'DELETE',
@@ -281,6 +314,14 @@ test('+2 routes, upload permissions, and BIT vs +2 note isolation work end-to-en
     body: bitUnauthForm
   });
   assert.equal(bitUnauthRes.status, 403);
+
+  // Teacher sees Physics note with canDelete: false in +2 API queries
+  const teacherPlus2Files = await fetch(`${baseUrl}/api/library/files?semester=%2B2&subject=Physics`, {
+    headers: { Authorization: `Bearer ${teacherToken}` }
+  });
+  assert.equal(teacherPlus2Files.status, 200);
+  const teacherPlus2List = await teacherPlus2Files.json();
+  assert.equal(teacherPlus2List.find(f => f.id === phyFileId).canDelete, false);
 
   // Student sees Physics note in +2 API queries, NOT in BIT API queries
   const stuPlus2Files = await fetch(`${baseUrl}/api/library/files?semester=%2B2&subject=Physics`, {
@@ -305,17 +346,17 @@ test('+2 routes, upload permissions, and BIT vs +2 note isolation work end-to-en
   const bitStats = await bitStatsRes.json();
   assert.equal(bitStats.some(s => s.subject === 'Physics' || s.semester === '+2'), false, '+2 stats must not leak into BIT stats');
 
-  // Teacher can rename & delete +2 note cleanly
+  // Admin can rename & delete +2 note cleanly
   const patchRes = await fetch(`${baseUrl}/api/files/${phyFileId}`, {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${teacherToken}` },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
     body: JSON.stringify({ title: 'Fluid Statics Renamed' })
   });
   assert.equal(patchRes.status, 200);
 
   const delRes = await fetch(`${baseUrl}/api/files/${phyFileId}`, {
     method: 'DELETE',
-    headers: { Authorization: `Bearer ${teacherToken}` }
+    headers: { Authorization: `Bearer ${adminToken}` }
   });
   assert.equal(delRes.status, 200);
 });

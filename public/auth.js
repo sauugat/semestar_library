@@ -775,7 +775,11 @@
   function ensurePlus2HeaderNavLink() {
     if (typeof document === 'undefined') return;
     const currentPath = (window.location && window.location.pathname) ? window.location.pathname.toLowerCase() : '';
-    const isPlus2Page = currentPath.includes('plus2');
+    const isPlus2Page = /(?:^|\/)plus2(?:\.html)?\/?$/i.test(currentPath);
+    if (isPlus2Page) {
+      document.querySelectorAll('.dash-header-nav').forEach(nav => nav.remove());
+      return;
+    }
     document.querySelectorAll('.dash-header-nav').forEach(nav => {
       const libItem = nav.querySelector('a[href*="library.html"], a[href="/library"]');
       let plus2Item = nav.querySelector('a[href*="plus2"]');
@@ -819,6 +823,13 @@
       }
       if (!user) {
         window.IS_AUTHENTICATED = false;
+        const currentPath = (window.location && window.location.pathname) ? window.location.pathname.toLowerCase() : '';
+        const isPlus2Page = /(?:^|\/)plus2(?:\.html)?\/?$/i.test(currentPath);
+        if (isPlus2Page) {
+          document.querySelectorAll('.dash-profile-chip, .dash-signin-chip, .dash-header-actions a[href*="login.html"]').forEach(el => el.remove());
+          document.documentElement.classList.remove('plus2-authenticated');
+          return;
+        }
         // On public pages, ensure profile chips offer a clean Sign In action
         const profileChips = document.querySelectorAll('.dash-profile-chip');
         profileChips.forEach(chip => {
@@ -835,6 +846,9 @@
       }
 
       window.IS_AUTHENTICATED = true;
+      if (/(?:^|\/)plus2(?:\.html)?\/?$/i.test((window.location && window.location.pathname) || '')) {
+        document.documentElement.classList.add('plus2-authenticated');
+      }
       const name = user.name || user.username || 'User';
       const firstName = name.split(' ')[0] || name;
       const initial = name.charAt(0).toUpperCase();

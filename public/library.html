@@ -33,7 +33,12 @@
     })();
   </script>
 
-  <script src="/auth.js?v=28"></script>
+  <script>
+    if (typeof window !== 'undefined' && window.location && /(?:^|\/)plus2(?:\.html)?\/?$/i.test(window.location.pathname || '')) {
+      document.documentElement.classList.add('plus2-standalone-header');
+    }
+  </script>
+  <script src="/auth.js?v=29"></script>
   <script src="/js/swr.js?v=28"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -4140,6 +4145,13 @@
     body.dark-mode .plus2-unit-group-label {
       color: #a1a1aa;
     }
+
+    html.plus2-standalone-header .dash-header-nav,
+    html.plus2-standalone-header .dash-signin-chip,
+    html.plus2-standalone-header .dash-header-actions a[href*="login.html"],
+    html.plus2-standalone-header:not(.plus2-authenticated) .dash-profile-chip {
+      display: none !important;
+    }
   </style>
   <link rel="stylesheet" href="auth-modal.css?v=25">
   <link rel="stylesheet" href="/theme-overrides.css?v=25">
@@ -4674,10 +4686,15 @@
     if (IS_PLUS2_MODE && typeof document !== 'undefined') {
       document.title = '+2 Library — Physics, Chemistry & Mathematics';
       if (typeof document.querySelector === 'function') {
-        const libNav = document.querySelector('.dash-header-nav a[href*="library"]');
-        const p2Nav = document.querySelector('.dash-header-nav a[href*="plus2"]');
-        if (libNav) libNav.classList.remove('active');
-        if (p2Nav) p2Nav.classList.add('active');
+        const headerNav = document.querySelector('.dash-header-nav');
+        if (headerNav && typeof headerNav.remove === 'function') {
+          headerNav.remove();
+        }
+        if (typeof document.querySelectorAll === 'function') {
+          document.querySelectorAll('.dash-signin-chip, .dash-header-actions a[href*="login.html"]').forEach(el => {
+            if (typeof el.remove === 'function') el.remove();
+          });
+        }
         const kicker = document.querySelector('#libHeroBanner .cl-hero-kicker');
         if (kicker) kicker.textContent = 'CLASS 12 · SCIENCE STREAM';
         const titleEl = document.getElementById('libSectionHeader');
@@ -4729,9 +4746,18 @@
     SemesterAuth.getUser().then(p => {
       if (p) {
         window.IS_AUTHENTICATED = true;
+        if (IS_PLUS2_MODE && typeof document !== 'undefined') {
+          document.documentElement.classList.add('plus2-authenticated');
+        }
         SemesterAuth.initHeader(p);
       } else {
         window.IS_AUTHENTICATED = false;
+        if (IS_PLUS2_MODE && typeof document !== 'undefined') {
+          document.documentElement.classList.remove('plus2-authenticated');
+          document.querySelectorAll('.dash-profile-chip, .dash-signin-chip, .dash-header-actions a[href*="login.html"]').forEach(el => {
+            if (typeof el.remove === 'function') el.remove();
+          });
+        }
         SemesterAuth.initHeader(null);
       }
     }).catch(() => {
@@ -6702,15 +6728,19 @@
         if (IS_PLUS2_MODE) {
           ACTIVE_SEM = '+2';
           if (uploadBtn) {
-            uploadBtn.style.display = (isAuthed && !academicCtx.isStudent && (academicCtx.role === 'teacher' || academicCtx.role === 'admin' || academicCtx.isStaff))
+            uploadBtn.style.display = (isAuthed && (academicCtx.role === 'admin' || academicCtx.canManageCohorts))
               ? 'inline-flex'
               : 'none';
           }
+          if (teacherAttBtn) teacherAttBtn.style.display = 'none';
+          if (teacherMarksBtn) teacherMarksBtn.style.display = 'none';
+          if (studentAttBtn) studentAttBtn.style.display = 'none';
+          if (studentResBtn) studentResBtn.style.display = 'none';
         }
 
         syncCustomCourses();
         setupSemSwitcher();
-        if (isAuthed) {
+        if (isAuthed && (!IS_PLUS2_MODE || academicCtx.role === 'admin' || academicCtx.canManageCohorts || academicCtx.role === 'teacher')) {
           setupUploadModalControls();
         }
         renderView();
@@ -6726,7 +6756,10 @@
           });
         }
         if (new URLSearchParams(location.search).get('upload') === '1') {
-          if (isAuthed && (academicCtx.isStaff || academicCtx.role === 'teacher' || academicCtx.role === 'admin')) {
+          const canOpenUpload = isAuthed && (IS_PLUS2_MODE
+            ? (academicCtx.role === 'admin' || academicCtx.canManageCohorts)
+            : (academicCtx.isStaff || academicCtx.role === 'teacher' || academicCtx.role === 'admin'));
+          if (canOpenUpload) {
             openDirectUploadModal();
           }
           const cleanUrl = new URL(location.href);
@@ -6875,7 +6908,7 @@
       const ctx = window.ACADEMIC_CONTEXT;
       if (!ctx) return false;
       if (ctx.role === 'admin' || ctx.canManageCohorts) return true;
-      if (ctx.role === 'teacher' && typeof isPlus2Course === 'function' && isPlus2Course({ title: subjectTitle, code: subjectCode })) return true;
+      if (typeof isPlus2Course === 'function' && isPlus2Course({ title: subjectTitle, code: subjectCode })) return false;
       if (ctx.role === 'teacher' && Array.isArray(ctx.assignedSubjects)) {
         const cTitle = String(subjectTitle || '').trim().toLowerCase();
         const cCode = String(subjectCode || '').trim().toLowerCase();
@@ -8183,9 +8216,9 @@
       const isAdminUser = ctx && (ctx.role === 'admin' || ctx.canManageCohorts);
       const isTeacher = ctx && ctx.role === 'teacher';
       let canManageThisCourse = false;
-      if (isAdminUser || (isTeacher && isPlus2Course(course))) {
+      if (isAdminUser) {
         canManageThisCourse = true;
-      } else if (isTeacher && Array.isArray(ctx.assignedSubjects)) {
+      } else if (isTeacher && !isPlus2Course(course) && Array.isArray(ctx.assignedSubjects)) {
         const cTitle = (course.title || '').trim().toLowerCase();
         const cCode = (course.code || '').trim().toLowerCase();
         canManageThisCourse = ctx.assignedSubjects.some(s => {
@@ -9676,12 +9709,19 @@
 
     window.openDirectUploadModal = function (prefillSubject = null, prefillSem = null, prefillChapter = null) {
       const academicCtx = window.ACADEMIC_CONTEXT;
+      const isAdminCaller = Boolean(academicCtx && (academicCtx.role === 'admin' || academicCtx.canManageCohorts));
+      const isPlus2Target = IS_PLUS2_MODE || Boolean(prefillSubject && isPlus2Course({ title: prefillSubject, rawSemester: prefillSem }));
       if (!academicCtx || !academicCtx.authenticated || academicCtx.isStudent || (!academicCtx.isStaff && academicCtx.role !== 'teacher' && academicCtx.role !== 'admin')) {
-        showToast('Only teachers and administrators are authorized to upload notes', 'error');
+        showToast('Only administrators are authorized to upload notes', 'error');
         return;
       }
 
-      if (academicCtx.role === 'teacher' && prefillSubject && !isPlus2Course({ title: prefillSubject, rawSemester: prefillSem })) {
+      if (isPlus2Target && !isAdminCaller) {
+        showToast('Only admin accounts can upload notes to +2 Library', 'error');
+        return;
+      }
+
+      if (academicCtx.role === 'teacher' && prefillSubject) {
         const isAuth = (academicCtx.assignedSubjects || []).some(s => {
           const sName = (s.name || '').trim().toLowerCase();
           const sCode = (s.code || '').trim().toLowerCase();

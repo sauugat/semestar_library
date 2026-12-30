@@ -3092,28 +3092,9 @@ function allowPublicPlus2(checkFn) {
 
 async function authorizeLibraryTeacherSubject(db, teacherUserId, subjectInput, semesterInput = null) {
   if (isPlus2Subject(subjectInput, semesterInput)) {
-    const teacher = await db.get(
-      'SELECT id, user_id, status FROM teachers WHERE user_id = ? OR id = ?',
-      teacherUserId,
-      teacherUserId
-    );
-    if (teacher && teacher.status && teacher.status !== 'active') {
-      const err = new Error('Teacher account is inactive.');
-      err.status = 403;
-      throw err;
-    }
-    const student = await db.get('SELECT studentId, role FROM students WHERE studentId = ?', teacherUserId);
-    if (!teacher && (!student || student.role !== 'teacher')) {
-      const err = new Error('Teacher account not found.');
-      err.status = 403;
-      throw err;
-    }
-    return {
-      isPlus2: true,
-      name: normalizePlus2SubjectName(subjectInput),
-      semester: PLUS2_SEMESTER_LABEL,
-      semesterNo: null
-    };
+    const err = new Error('Forbidden: Only admin accounts can upload or manage +2 files.');
+    err.status = 403;
+    throw err;
   }
   const { validateTeacherSubjectAuthorization } = require('./lib/teacher-service');
   const authSub = await validateTeacherSubjectAuthorization(db, teacherUserId, subjectInput, semesterInput);
@@ -3499,7 +3480,7 @@ app.post('/api/files/authorize-upload', requireLogin, async (req, res) => {
 
   const { filename, size, mimeType, subject, semester } = req.body || {};
 
-  if (academicCtx.role === 'teacher' && subject) {
+  if (academicCtx.role === 'teacher' && (subject || isPlus2Subject(subject, semester || req.body.semester_no))) {
     try {
       await authorizeLibraryTeacherSubject(db, academicCtx.studentId, subject, semester || req.body.semester_no);
     } catch (authErr) {
@@ -4032,7 +4013,7 @@ app.get('/api/files', allowPublicPlus2((req) => normalizePlus2Semester(req.query
     audience_scope: f.audience_scope || f.audienceScope || 'cohort',
     uploaderRole: f.uploaderRole || 'student',
     isOfficial: f.uploaderRole === 'admin',
-    canDelete: Boolean(context.authenticated && (viewerIsAdmin || f.uploadedBy === currentViewerId || (context.role === 'teacher' && (isPlus2Subject(f.subject, f.semester) || teacherSubjectSet.has(String(f.subject || '').trim().toLowerCase())))))
+    canDelete: Boolean(context.authenticated && (viewerIsAdmin || (!isPlus2Subject(f.subject, f.semester) && (f.uploadedBy === currentViewerId || (context.role === 'teacher' && teacherSubjectSet.has(String(f.subject || '').trim().toLowerCase()))))))
   }));
 
   res.json(processed);
@@ -5423,7 +5404,7 @@ app.get('/api/library/files', async (req, res) => {
     audience_scope: f.audience_scope || f.audienceScope || 'cohort',
     uploaderRole: f.uploaderRole || 'student',
     isOfficial: f.uploaderRole === 'admin',
-    canDelete: Boolean(context.authenticated && (viewerIsAdmin || f.uploadedBy === studentId || (context.role === 'teacher' && (isPlus2Subject(f.subject, f.semester) || teacherSubjectSet.has(String(f.subject || '').trim().toLowerCase())))))
+    canDelete: Boolean(context.authenticated && (viewerIsAdmin || (!isPlus2Subject(f.subject, f.semester) && (f.uploadedBy === studentId || (context.role === 'teacher' && teacherSubjectSet.has(String(f.subject || '').trim().toLowerCase()))))))
   }));
 
   res.json(processed);

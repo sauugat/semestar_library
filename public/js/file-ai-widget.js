@@ -528,10 +528,10 @@
         if (!raw) return fallback;
         const parsed = JSON.parse(raw);
         if (typeof parsed.right === 'number' && Number.isFinite(parsed.right) &&
-            typeof parsed.bottom === 'number' && Number.isFinite(parsed.bottom)) {
+          typeof parsed.bottom === 'number' && Number.isFinite(parsed.bottom)) {
           return { right: Math.max(8, parsed.right), bottom: Math.max(8, parsed.bottom) };
         }
-      } catch (_) {}
+      } catch (_) { }
       return fallback;
     }
 
@@ -541,7 +541,7 @@
           right: Math.round(pos.right),
           bottom: Math.round(pos.bottom)
         }));
-      } catch (_) {}
+      } catch (_) { }
     }
 
     const state = {
@@ -573,8 +573,11 @@
       return { left: 0, top: 0, width: window.innerWidth || 1280, height: window.innerHeight || 800, scale: 1 };
     }
 
+    let syncRaf = 0;
+
     /* Pin widget at constant 1x visual size inside visualViewport regardless of page zoom */
-    function syncPosition() {
+    function flushPosition() {
+      syncRaf = 0;
       const vb = getViewportBox();
       const s = vb.scale;
       const visW = vb.width * s;
@@ -592,6 +595,10 @@
       const layoutY = vb.top + (visH - bottomPx - elH) / s;
 
       els.root.style.transform = `translate3d(${layoutX}px, ${layoutY}px, 0) scale(${1 / s})`;
+    }
+
+    function syncPosition() {
+      if (!syncRaf) syncRaf = requestAnimationFrame(flushPosition);
     }
 
     function makeDraggable(handleEl, onTap) {
@@ -620,7 +627,7 @@
         const visH = vb.height * s;
         state.pos.right = Math.max(8, Math.min(Math.max(8, visW - elW - 8), startRight - dx * s));
         state.pos.bottom = Math.max(8, Math.min(Math.max(8, visH - elH - 8), startBottom - dy * s));
-        syncPosition();
+        flushPosition();
       }
 
       function endDrag(e) {
@@ -629,7 +636,7 @@
         window.removeEventListener('pointerup', endDrag, true);
         window.removeEventListener('pointercancel', endDrag, true);
         document.body.classList.remove('fai-is-dragging');
-        try { handleEl.releasePointerCapture(pointerId); } catch (_) {}
+        try { handleEl.releasePointerCapture(pointerId); } catch (_) { }
         const wasMoved = moved;
         pointerId = null;
         moved = false;
@@ -661,7 +668,7 @@
         window.addEventListener('pointermove', onMove, true);
         window.addEventListener('pointerup', endDrag, true);
         window.addEventListener('pointercancel', endDrag, true);
-        try { handleEl.setPointerCapture(pointerId); } catch (_) {}
+        try { handleEl.setPointerCapture(pointerId); } catch (_) { }
       });
 
       handleEl.addEventListener('click', (e) => {
@@ -1162,7 +1169,7 @@
       window.visualViewport.addEventListener('scroll', syncPosition);
     }
     window.addEventListener('resize', syncPosition);
-    syncPosition();
+    flushPosition();
     els.clearBtn.addEventListener('click', () => {
       if (state.abortCtrl) {
         state.abortCtrl.abort();

@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="auth-modal.css?v=25">
   <link rel="stylesheet" href="/css/file-ai-widget.css?v=8">
   <script src="auth-modal.js?v=27" defer></script>
-  <script src="/js/file-ai-widget.js?v=9" defer></script>
+  <script src="/js/file-ai-widget.js?v=10" defer></script>
   <script src="syllabus-helper.js?v=28"></script>
   <script src="/academic-context.js"></script>
   <style>
@@ -827,20 +827,19 @@
     .preview-viewport-scroll {
       width: 100%;
       height: 100%;
-      overflow: auto;
+      overflow: hidden;
       position: relative;
       touch-action: pan-x pan-y;
-      -webkit-overflow-scrolling: touch;
       overscroll-behavior: contain;
+      contain: layout style paint;
       background: #0f172a;
     }
 
     .preview-zoom-sizer {
       position: relative;
-      min-width: 100%;
-      min-height: 100%;
       width: 100%;
       height: 100%;
+      contain: layout style;
     }
 
     .preview-zoom-viewport {
@@ -849,10 +848,17 @@
       left: 0;
       width: 100%;
       height: 100%;
-      transform-origin: top left;
+      transform-origin: 0 0;
       will-change: transform;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      contain: layout style paint;
       display: flex;
       flex-direction: column;
+    }
+
+    .preview-zoom-viewport.is-zoom-anim {
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .preview-empty-state {
@@ -8120,69 +8126,117 @@
     };
 
     let PDF_ZOOM_SCALE = 1;
+    let PDF_PAN_X = 0;
+    let PDF_PAN_Y = 0;
+    let PDF_BASE_W = 0;
+    let PDF_BASE_H = 0;
+    let PDF_ZOOM_RAF = 0;
+    let PDF_ZOOM_ANIMATE = false;
+    let PDF_HEADER_RAF = 0;
     let PREVIEW_ZOOM_BOUND = false;
     let PREVIEW_GESTURE_BASE = 1;
 
-    function applyPreviewZoom(nextScale) {
-      const clamped = Math.max(0.5, Math.min(3, Math.round(nextScale * 100) / 100));
-      PDF_ZOOM_SCALE = clamped;
-      const viewport = document.getElementById('previewZoomViewport');
-      const sizer = document.getElementById('previewZoomSizer');
+    function measurePreviewViewport() {
       const scroller = document.getElementById('previewViewportScroll');
+      if (scroller && scroller.clientWidth > 0 && scroller.clientHeight > 0) {
+        PDF_BASE_W = scroller.clientWidth;
+        PDF_BASE_H = scroller.clientHeight;
+      }
+    }
+
+    function clampPreviewPan(scale, x, y) {
+      if (!PDF_BASE_W || !PDF_BASE_H) return { x: 0, y: 0 };
+      if (scale <= 1) {
+        return {
+          x: Math.round(((PDF_BASE_W - PDF_BASE_W * scale) / 2) * 100) / 100,
+          y: Math.round(((PDF_BASE_H - PDF_BASE_H * scale) / 2) * 100) / 100
+        };
+      }
+      const minX = PDF_BASE_W - PDF_BASE_W * scale;
+      const minY = PDF_BASE_H - PDF_BASE_H * scale;
+      return {
+        x: Math.max(minX, Math.min(0, x)),
+        y: Math.max(minY, Math.min(0, y))
+      };
+    }
+
+    function flushPreviewTransform() {
+      PDF_ZOOM_RAF = 0;
+      const viewport = document.getElementById('previewZoomViewport');
       const label = document.getElementById('previewZoomLabel');
+      if (label) label.textContent = `${Math.round(PDF_ZOOM_SCALE * 100)}%`;
+      if (!viewport) return;
 
-      if (label) label.textContent = `${Math.round(clamped * 100)}%`;
-      if (!viewport || !sizer) return;
-
-      if (clamped === 1) {
+      viewport.classList.toggle('is-zoom-anim', PDF_ZOOM_ANIMATE);
+      if (PDF_ZOOM_SCALE === 1 && PDF_PAN_X === 0 && PDF_PAN_Y === 0) {
         viewport.style.transform = '';
-        viewport.style.width = '100%';
-        viewport.style.height = '100%';
-        sizer.style.width = '100%';
-        sizer.style.height = '100%';
         return;
       }
+      // GPU-only CSS transform: zero width/height mutations, zero layout reflow
+      viewport.style.transform = `translate3d(${PDF_PAN_X.toFixed(2)}px, ${PDF_PAN_Y.toFixed(2)}px, 0) scale(${PDF_ZOOM_SCALE})`;
+    }
 
-      const baseW = scroller ? scroller.clientWidth : viewport.offsetWidth;
-      const baseH = scroller ? scroller.clientHeight : viewport.offsetHeight;
-      if (baseW > 0 && baseH > 0) {
-        viewport.style.width = `${baseW}px`;
-        viewport.style.height = `${baseH}px`;
-        sizer.style.width = `${Math.round(baseW * clamped)}px`;
-        sizer.style.height = `${Math.round(baseH * clamped)}px`;
+    function schedulePreviewTransform(animate = false) {
+      PDF_ZOOM_ANIMATE = Boolean(animate);
+      if (!PDF_ZOOM_RAF) {
+        PDF_ZOOM_RAF = requestAnimationFrame(flushPreviewTransform);
       }
-      viewport.style.transform = `scale(${clamped})`;
+    }
+
+    function applyPreviewZoom(nextScale, { originX = null, originY = null, animate = false } = {}) {
+      if (!PDF_BASE_W || !PDF_BASE_H) measurePreviewViewport();
+      const prev = PDF_ZOOM_SCALE;
+      const clamped = Math.max(0.5, Math.min(3, Math.round(nextScale * 100) / 100));
+      PDF_ZOOM_SCALE = clamped;
+
+      if (clamped === 1) {
+        PDF_PAN_X = 0;
+        PDF_PAN_Y = 0;
+      } else if (PDF_BASE_W > 0 && PDF_BASE_H > 0) {
+        const cx = originX !== null ? originX : PDF_BASE_W / 2;
+        const cy = originY !== null ? originY : PDF_BASE_H / 2;
+        const ratio = prev > 0 ? clamped / prev : 1;
+        const nextX = cx - (cx - PDF_PAN_X) * ratio;
+        const nextY = cy - (cy - PDF_PAN_Y) * ratio;
+        const p = clampPreviewPan(clamped, nextX, nextY);
+        PDF_PAN_X = p.x;
+        PDF_PAN_Y = p.y;
+      }
+
+      schedulePreviewTransform(animate);
     }
 
     window.adjustPreviewZoom = function (delta) {
-      applyPreviewZoom(PDF_ZOOM_SCALE + delta);
+      applyPreviewZoom(PDF_ZOOM_SCALE + delta, { animate: true });
     };
 
     window.resetPreviewZoom = function () {
-      applyPreviewZoom(1);
-      const scroller = document.getElementById('previewViewportScroll');
-      if (scroller) {
-        scroller.scrollTop = 0;
-        scroller.scrollLeft = 0;
-      }
+      PDF_ZOOM_SCALE = 1;
+      PDF_PAN_X = 0;
+      PDF_PAN_Y = 0;
+      schedulePreviewTransform(true);
     };
 
     function syncPreviewHeaderToVisualViewport() {
-      const header = document.getElementById('previewHeader');
-      if (!header) return;
-      if (!document.body.classList.contains('reader-active') || !window.visualViewport) {
-        header.style.transform = '';
-        header.style.width = '';
-        return;
-      }
-      const vv = window.visualViewport;
-      if (vv.scale > 1.01) {
-        header.style.width = `${Math.round(vv.width * vv.scale)}px`;
-        header.style.transform = `translate3d(${vv.offsetLeft}px, ${vv.offsetTop}px, 0) scale(${1 / vv.scale})`;
-      } else {
-        header.style.transform = '';
-        header.style.width = '';
-      }
+      if (PDF_HEADER_RAF) return;
+      PDF_HEADER_RAF = requestAnimationFrame(() => {
+        PDF_HEADER_RAF = 0;
+        const header = document.getElementById('previewHeader');
+        if (!header) return;
+        if (!document.body.classList.contains('reader-active') || document.body.classList.contains('reader-fullscreen') || !window.visualViewport) {
+          header.style.transform = '';
+          header.style.width = '';
+          return;
+        }
+        const vv = window.visualViewport;
+        if (vv.scale > 1.01) {
+          header.style.width = `${Math.round(vv.width * vv.scale)}px`;
+          header.style.transform = `translate3d(${vv.offsetLeft}px, ${vv.offsetTop}px, 0) scale(${1 / vv.scale})`;
+        } else {
+          header.style.transform = '';
+          header.style.width = '';
+        }
+      });
     }
 
     let SAVED_VIEWPORT_CONTENT = null;
@@ -8205,16 +8259,30 @@
 
     function initPreviewZoomAndHeaderPin() {
       setReaderViewportLock(true);
+      requestAnimationFrame(measurePreviewViewport);
       if (PREVIEW_ZOOM_BOUND) return;
       PREVIEW_ZOOM_BOUND = true;
 
-      // Intercept page zoom at window level while reader is open so PDF zooms instead of the page
+      // Intercept page zoom at window level while reader is open so PDF zooms via GPU transform instead of reflowing page
       window.addEventListener('wheel', (e) => {
         if (!document.body.classList.contains('reader-active')) return;
+        const scroller = document.getElementById('previewViewportScroll');
         if (e.ctrlKey || e.metaKey) {
           e.preventDefault();
+          if (!PDF_BASE_W || !PDF_BASE_H) measurePreviewViewport();
+          const rect = scroller ? scroller.getBoundingClientRect() : { left: 0, top: 0 };
           const step = -e.deltaY * 0.008;
-          applyPreviewZoom(PDF_ZOOM_SCALE + step);
+          applyPreviewZoom(PDF_ZOOM_SCALE + step, {
+            originX: e.clientX - rect.left,
+            originY: e.clientY - rect.top,
+            animate: false
+          });
+        } else if (PDF_ZOOM_SCALE > 1) {
+          e.preventDefault();
+          const p = clampPreviewPan(PDF_ZOOM_SCALE, PDF_PAN_X - e.deltaX, PDF_PAN_Y - e.deltaY);
+          PDF_PAN_X = p.x;
+          PDF_PAN_Y = p.y;
+          schedulePreviewTransform(false);
         }
       }, { passive: false });
 
@@ -8225,10 +8293,10 @@
         if (tag === 'input' || tag === 'textarea' || e.target?.isContentEditable) return;
         if (e.key === '+' || e.key === '=') {
           e.preventDefault();
-          applyPreviewZoom(PDF_ZOOM_SCALE + 0.2);
+          applyPreviewZoom(PDF_ZOOM_SCALE + 0.2, { animate: true });
         } else if (e.key === '-' || e.key === '_') {
           e.preventDefault();
-          applyPreviewZoom(PDF_ZOOM_SCALE - 0.2);
+          applyPreviewZoom(PDF_ZOOM_SCALE - 0.2, { animate: true });
         } else if (e.key === '0') {
           e.preventDefault();
           resetPreviewZoom();
@@ -8240,18 +8308,20 @@
         body.addEventListener('gesturestart', (e) => {
           if (!document.body.classList.contains('reader-active')) return;
           e.preventDefault();
+          measurePreviewViewport();
           PREVIEW_GESTURE_BASE = PDF_ZOOM_SCALE;
         }, { passive: false });
 
         body.addEventListener('gesturechange', (e) => {
           if (!document.body.classList.contains('reader-active')) return;
           e.preventDefault();
-          applyPreviewZoom(PREVIEW_GESTURE_BASE * (e.scale || 1));
+          applyPreviewZoom(PREVIEW_GESTURE_BASE * (e.scale || 1), { animate: false });
         }, { passive: false });
 
         body.addEventListener('touchstart', (e) => {
           if (!document.body.classList.contains('reader-active')) return;
           if (e.touches.length === 2) {
+            measurePreviewViewport();
             const dx = e.touches[0].clientX - e.touches[1].clientX;
             const dy = e.touches[0].clientY - e.touches[1].clientY;
             PREVIEW_PINCH_DIST = Math.hypot(dx, dy);
@@ -8266,7 +8336,13 @@
             const dx = e.touches[0].clientX - e.touches[1].clientX;
             const dy = e.touches[0].clientY - e.touches[1].clientY;
             const dist = Math.hypot(dx, dy);
-            applyPreviewZoom(PREVIEW_PINCH_BASE * (dist / PREVIEW_PINCH_DIST));
+            const scroller = document.getElementById('previewViewportScroll');
+            const rect = scroller ? scroller.getBoundingClientRect() : { left: 0, top: 0 };
+            applyPreviewZoom(PREVIEW_PINCH_BASE * (dist / PREVIEW_PINCH_DIST), {
+              originX: (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left,
+              originY: (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top,
+              animate: false
+            });
           }
         }, { passive: false });
 
@@ -8280,7 +8356,13 @@
         window.visualViewport.addEventListener('scroll', syncPreviewHeaderToVisualViewport);
       }
       window.addEventListener('resize', () => {
-        if (PDF_ZOOM_SCALE !== 1) applyPreviewZoom(PDF_ZOOM_SCALE);
+        measurePreviewViewport();
+        if (PDF_ZOOM_SCALE !== 1) {
+          const p = clampPreviewPan(PDF_ZOOM_SCALE, PDF_PAN_X, PDF_PAN_Y);
+          PDF_PAN_X = p.x;
+          PDF_PAN_Y = p.y;
+          schedulePreviewTransform(false);
+        }
         syncPreviewHeaderToVisualViewport();
       });
     }
@@ -8345,9 +8427,15 @@
       }
       updateFullscreenIcon(isFull);
       syncPreviewHeaderToVisualViewport();
-      if (PDF_ZOOM_SCALE !== 1) {
-        setTimeout(() => applyPreviewZoom(PDF_ZOOM_SCALE), 50);
-      }
+      requestAnimationFrame(() => {
+        measurePreviewViewport();
+        if (PDF_ZOOM_SCALE !== 1) {
+          const p = clampPreviewPan(PDF_ZOOM_SCALE, PDF_PAN_X, PDF_PAN_Y);
+          PDF_PAN_X = p.x;
+          PDF_PAN_Y = p.y;
+          schedulePreviewTransform(false);
+        }
+      });
     };
 
     function updateFullscreenIcon(isFull) {

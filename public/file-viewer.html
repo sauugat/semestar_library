@@ -170,19 +170,18 @@
     .fv-scroll {
       width: 100%;
       height: 100%;
-      overflow: auto;
+      overflow: hidden;
       position: relative;
       touch-action: pan-x pan-y;
-      -webkit-overflow-scrolling: touch;
       overscroll-behavior: contain;
+      contain: layout style paint;
     }
 
     .fv-sizer {
       position: relative;
-      min-width: 100%;
-      min-height: 100%;
       width: 100%;
       height: 100%;
+      contain: layout style;
     }
 
     .fv-zoom-viewport {
@@ -191,8 +190,15 @@
       left: 0;
       width: 100%;
       height: 100%;
-      transform-origin: top left;
+      transform-origin: 0 0;
       will-change: transform;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      contain: layout style paint;
+    }
+
+    .fv-zoom-viewport.is-zoom-anim {
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .fv-iframe {
@@ -307,7 +313,7 @@
   </main>
 
   <script src="/auth.js?v=29"></script>
-  <script src="/js/file-ai-widget.js?v=9"></script>
+  <script src="/js/file-ai-widget.js?v=10"></script>
   <script>
     (function () {
       const params = new URLSearchParams(window.location.search);
@@ -315,65 +321,123 @@
       const urlToken = params.get('token') || '';
 
       let zoomScale = 1;
+      let panX = 0;
+      let panY = 0;
+      let baseW = 0;
+      let baseH = 0;
+      let zoomRaf = 0;
+      let zoomAnim = false;
+      let headerRaf = 0;
       let gestureBase = 1;
 
       const header = document.getElementById('fvHeader');
       const body = document.getElementById('fvBody');
       const scroller = document.getElementById('fvScroll');
-      const sizer = document.getElementById('fvSizer');
       const zoomVp = document.getElementById('fvZoomViewport');
       const zoomResetBtn = document.getElementById('fvZoomReset');
 
-      function applyZoom(next) {
-        zoomScale = Math.max(0.5, Math.min(3, Math.round(next * 100) / 100));
+      function measureVp() {
+        if (scroller.clientWidth > 0 && scroller.clientHeight > 0) {
+          baseW = scroller.clientWidth;
+          baseH = scroller.clientHeight;
+        }
+      }
+
+      function clampPan(scale, x, y) {
+        if (!baseW || !baseH) return { x: 0, y: 0 };
+        if (scale <= 1) {
+          return {
+            x: Math.round(((baseW - baseW * scale) / 2) * 100) / 100,
+            y: Math.round(((baseH - baseH * scale) / 2) * 100) / 100
+          };
+        }
+        return {
+          x: Math.max(baseW - baseW * scale, Math.min(0, x)),
+          y: Math.max(baseH - baseH * scale, Math.min(0, y))
+        };
+      }
+
+      function flushTransform() {
+        zoomRaf = 0;
         zoomResetBtn.textContent = `${Math.round(zoomScale * 100)}%`;
-        if (zoomScale === 1) {
+        zoomVp.classList.toggle('is-zoom-anim', zoomAnim);
+        if (zoomScale === 1 && panX === 0 && panY === 0) {
           zoomVp.style.transform = '';
-          zoomVp.style.width = '100%';
-          zoomVp.style.height = '100%';
-          sizer.style.width = '100%';
-          sizer.style.height = '100%';
           return;
         }
-        const bw = scroller.clientWidth;
-        const bh = scroller.clientHeight;
-        if (bw > 0 && bh > 0) {
-          zoomVp.style.width = `${bw}px`;
-          zoomVp.style.height = `${bh}px`;
-          sizer.style.width = `${Math.round(bw * zoomScale)}px`;
-          sizer.style.height = `${Math.round(bh * zoomScale)}px`;
+        // GPU-only transform: never mutates width/height during zoom
+        zoomVp.style.transform = `translate3d(${panX.toFixed(2)}px, ${panY.toFixed(2)}px, 0) scale(${zoomScale})`;
+      }
+
+      function scheduleTransform(animate = false) {
+        zoomAnim = Boolean(animate);
+        if (!zoomRaf) zoomRaf = requestAnimationFrame(flushTransform);
+      }
+
+      function applyZoom(next, { originX = null, originY = null, animate = false } = {}) {
+        if (!baseW || !baseH) measureVp();
+        const prev = zoomScale;
+        zoomScale = Math.max(0.5, Math.min(3, Math.round(next * 100) / 100));
+        if (zoomScale === 1) {
+          panX = 0;
+          panY = 0;
+        } else if (baseW > 0 && baseH > 0) {
+          const cx = originX !== null ? originX : baseW / 2;
+          const cy = originY !== null ? originY : baseH / 2;
+          const ratio = prev > 0 ? zoomScale / prev : 1;
+          const p = clampPan(zoomScale, cx - (cx - panX) * ratio, cy - (cy - panY) * ratio);
+          panX = p.x;
+          panY = p.y;
         }
-        zoomVp.style.transform = `scale(${zoomScale})`;
+        scheduleTransform(animate);
       }
 
       function syncHeaderToVV() {
-        if (!window.visualViewport) return;
-        const vv = window.visualViewport;
-        if (vv.scale > 1.01) {
-          header.style.width = `${Math.round(vv.width * vv.scale)}px`;
-          header.style.transform = `translate3d(${vv.offsetLeft}px, ${vv.offsetTop}px, 0) scale(${1 / vv.scale})`;
-        } else {
-          header.style.transform = '';
-          header.style.width = '';
-        }
+        if (headerRaf) return;
+        headerRaf = requestAnimationFrame(() => {
+          headerRaf = 0;
+          if (!window.visualViewport) return;
+          const vv = window.visualViewport;
+          if (vv.scale > 1.01) {
+            header.style.width = `${Math.round(vv.width * vv.scale)}px`;
+            header.style.transform = `translate3d(${vv.offsetLeft}px, ${vv.offsetTop}px, 0) scale(${1 / vv.scale})`;
+          } else {
+            header.style.transform = '';
+            header.style.width = '';
+          }
+        });
       }
 
-      document.getElementById('fvZoomOut').addEventListener('click', () => applyZoom(zoomScale - 0.25));
-      document.getElementById('fvZoomIn').addEventListener('click', () => applyZoom(zoomScale + 0.25));
+      measureVp();
+      document.getElementById('fvZoomOut').addEventListener('click', () => applyZoom(zoomScale - 0.25, { animate: true }));
+      document.getElementById('fvZoomIn').addEventListener('click', () => applyZoom(zoomScale + 0.25, { animate: true }));
       zoomResetBtn.addEventListener('click', () => {
-        applyZoom(1);
-        scroller.scrollTop = 0;
-        scroller.scrollLeft = 0;
+        zoomScale = 1;
+        panX = 0;
+        panY = 0;
+        scheduleTransform(true);
       });
 
       let pinchDist = 0;
       let pinchBase = 1;
 
-      // Intercept browser zoom globally so zooming affects ONLY the PDF viewport, never header/mascot
+      // Intercept browser zoom globally so zooming applies GPU transform ONLY to the PDF viewport
       window.addEventListener('wheel', (e) => {
         if (e.ctrlKey || e.metaKey) {
           e.preventDefault();
-          applyZoom(zoomScale - e.deltaY * 0.008);
+          if (!baseW || !baseH) measureVp();
+          const rect = scroller.getBoundingClientRect();
+          applyZoom(zoomScale - e.deltaY * 0.008, {
+            originX: e.clientX - rect.left,
+            originY: e.clientY - rect.top,
+            animate: false
+          });
+        } else if (zoomScale > 1) {
+          e.preventDefault();
+          const p = clampPan(zoomScale, panX - e.deltaX, panY - e.deltaY);
+          panX = p.x;
+          panY = p.y;
+          scheduleTransform(false);
         }
       }, { passive: false });
 
@@ -383,22 +447,24 @@
         if (tag === 'input' || tag === 'textarea' || e.target?.isContentEditable) return;
         if (e.key === '+' || e.key === '=') {
           e.preventDefault();
-          applyZoom(zoomScale + 0.2);
+          applyZoom(zoomScale + 0.2, { animate: true });
         } else if (e.key === '-' || e.key === '_') {
           e.preventDefault();
-          applyZoom(zoomScale - 0.2);
+          applyZoom(zoomScale - 0.2, { animate: true });
         } else if (e.key === '0') {
           e.preventDefault();
-          applyZoom(1);
-          scroller.scrollTop = 0;
-          scroller.scrollLeft = 0;
+          zoomScale = 1;
+          panX = 0;
+          panY = 0;
+          scheduleTransform(true);
         }
       });
 
-      body.addEventListener('gesturestart', (e) => { e.preventDefault(); gestureBase = zoomScale; }, { passive: false });
-      body.addEventListener('gesturechange', (e) => { e.preventDefault(); applyZoom(gestureBase * (e.scale || 1)); }, { passive: false });
+      body.addEventListener('gesturestart', (e) => { e.preventDefault(); measureVp(); gestureBase = zoomScale; }, { passive: false });
+      body.addEventListener('gesturechange', (e) => { e.preventDefault(); applyZoom(gestureBase * (e.scale || 1), { animate: false }); }, { passive: false });
       body.addEventListener('touchstart', (e) => {
         if (e.touches.length === 2) {
+          measureVp();
           const dx = e.touches[0].clientX - e.touches[1].clientX;
           const dy = e.touches[0].clientY - e.touches[1].clientY;
           pinchDist = Math.hypot(dx, dy);
@@ -410,7 +476,12 @@
           e.preventDefault();
           const dx = e.touches[0].clientX - e.touches[1].clientX;
           const dy = e.touches[0].clientY - e.touches[1].clientY;
-          applyZoom(pinchBase * (Math.hypot(dx, dy) / pinchDist));
+          const rect = scroller.getBoundingClientRect();
+          applyZoom(pinchBase * (Math.hypot(dx, dy) / pinchDist), {
+            originX: (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left,
+            originY: (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top,
+            animate: false
+          });
         }
       }, { passive: false });
       body.addEventListener('touchend', () => { pinchDist = 0; }, { passive: true });
@@ -420,7 +491,13 @@
         window.visualViewport.addEventListener('scroll', syncHeaderToVV);
       }
       window.addEventListener('resize', () => {
-        if (zoomScale !== 1) applyZoom(zoomScale);
+        measureVp();
+        if (zoomScale !== 1) {
+          const p = clampPan(zoomScale, panX, panY);
+          panX = p.x;
+          panY = p.y;
+          scheduleTransform(false);
+        }
         syncHeaderToVV();
       });
 

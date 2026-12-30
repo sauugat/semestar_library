@@ -4739,7 +4739,7 @@
     });
 
     window.requireLoginForFile = function (e, fileId, action) {
-      if (!window.IS_AUTHENTICATED) {
+      if (!window.IS_AUTHENTICATED && !IS_PLUS2_MODE) {
         if (e) {
           e.preventDefault();
           e.stopPropagation();
@@ -6620,9 +6620,10 @@
         }
 
         window.ACADEMIC_CONTEXT = academicCtx;
+        const isAuthed = Boolean(academicCtx && academicCtx.authenticated);
 
-        // Clean Auth Gate: Prompt unauthenticated visitors to log in
-        if (!academicCtx || !academicCtx.authenticated) {
+        // Clean Auth Gate: Prompt unauthenticated visitors to log in (BIT Library only; +2 is public)
+        if (!IS_PLUS2_MODE && !isAuthed) {
           const returnUrl = encodeURIComponent(window.location.pathname + window.location.search);
           if (container) {
             container.innerHTML = `
@@ -6645,7 +6646,7 @@
           return;
         }
 
-        window.IS_AUTHENTICATED = true;
+        window.IS_AUTHENTICATED = isAuthed;
         if (searchPill) searchPill.style.display = 'flex';
 
         SYLLABUS_DATA = sData;
@@ -6655,7 +6656,9 @@
         const rawFiles = Array.isArray(filesRes) ? filesRes : [];
         FILE_STATS = IS_PLUS2_MODE ? rawStats.filter(r => window.SyllabusHelper.normalizeSemester(r.semester) === '+2') : rawStats;
         ALL_FILES = IS_PLUS2_MODE ? rawFiles.filter(r => window.SyllabusHelper.normalizeSemester(r.semester) === '+2') : rawFiles;
-        ensureSyllabusProgressLoaded();
+        if (isAuthed) {
+          ensureSyllabusProgressLoaded();
+        }
 
         if (!IS_PLUS2_MODE && window.AcademicContext) {
           window.AcademicContext.renderBadge('#academicContextBadge');
@@ -6666,7 +6669,7 @@
         const teacherMarksBtn = document.getElementById('teacherMarksEntryBtn');
         const studentResBtn = document.getElementById('studentResultsBtn');
         // Student experience: strictly hide upload notes button, set active semester to their semester
-        if (academicCtx.isStudent) {
+        if (isAuthed && academicCtx.isStudent) {
           if (uploadBtn) uploadBtn.style.display = 'none';
           if (teacherAttBtn) teacherAttBtn.style.display = 'none';
           if (teacherMarksBtn) teacherMarksBtn.style.display = 'none';
@@ -6675,15 +6678,21 @@
           if (academicCtx.semesterRoman) {
             ACTIVE_SEM = academicCtx.semesterRoman;
           }
-        } else if (academicCtx.role === 'teacher') {
+        } else if (isAuthed && academicCtx.role === 'teacher') {
           if (uploadBtn) uploadBtn.style.display = 'none';
           if (teacherAttBtn) teacherAttBtn.style.display = 'inline-flex';
           if (teacherMarksBtn) teacherMarksBtn.style.display = 'inline-flex';
           if (studentAttBtn) studentAttBtn.style.display = 'none';
           if (studentResBtn) studentResBtn.style.display = 'none';
           ACTIVE_SEM = 'ALL';
-        } else if (academicCtx.role === 'admin') {
+        } else if (isAuthed && academicCtx.role === 'admin') {
           if (uploadBtn) uploadBtn.style.display = 'inline-flex';
+          if (teacherAttBtn) teacherAttBtn.style.display = 'none';
+          if (teacherMarksBtn) teacherMarksBtn.style.display = 'none';
+          if (studentAttBtn) studentAttBtn.style.display = 'none';
+          if (studentResBtn) studentResBtn.style.display = 'none';
+        } else {
+          if (uploadBtn) uploadBtn.style.display = 'none';
           if (teacherAttBtn) teacherAttBtn.style.display = 'none';
           if (teacherMarksBtn) teacherMarksBtn.style.display = 'none';
           if (studentAttBtn) studentAttBtn.style.display = 'none';
@@ -6693,7 +6702,7 @@
         if (IS_PLUS2_MODE) {
           ACTIVE_SEM = '+2';
           if (uploadBtn) {
-            uploadBtn.style.display = (!academicCtx.isStudent && (academicCtx.role === 'teacher' || academicCtx.role === 'admin' || academicCtx.isStaff))
+            uploadBtn.style.display = (isAuthed && !academicCtx.isStudent && (academicCtx.role === 'teacher' || academicCtx.role === 'admin' || academicCtx.isStaff))
               ? 'inline-flex'
               : 'none';
           }
@@ -6701,7 +6710,9 @@
 
         syncCustomCourses();
         setupSemSwitcher();
-        setupUploadModalControls();
+        if (isAuthed) {
+          setupUploadModalControls();
+        }
         renderView();
         if (!libScrollRestoredOnce && libScrollRestore) {
           libScrollRestoredOnce = true;
@@ -6715,7 +6726,7 @@
           });
         }
         if (new URLSearchParams(location.search).get('upload') === '1') {
-          if (academicCtx.isStaff || academicCtx.role === 'teacher' || academicCtx.role === 'admin') {
+          if (isAuthed && (academicCtx.isStaff || academicCtx.role === 'teacher' || academicCtx.role === 'admin')) {
             openDirectUploadModal();
           }
           const cleanUrl = new URL(location.href);
@@ -6765,7 +6776,9 @@
         }
         syncCustomCourses();
         setupSemSwitcher();
-        setupUploadModalControls();
+        if (academicCtx && academicCtx.authenticated) {
+          setupUploadModalControls();
+        }
         renderView();
         if (CURRENT_DRAWER_COURSE && overlay.classList.contains('open')) {
           openDrawer(CURRENT_DRAWER_COURSE.title);
@@ -6981,7 +6994,7 @@
         event.preventDefault();
       }
       closeAllFileMenus();
-      if (!window.IS_AUTHENTICATED) {
+      if (!window.IS_AUTHENTICATED && !IS_PLUS2_MODE) {
         if (typeof requireLoginForFile === 'function') {
           requireLoginForFile(event, fileId, 'view');
         }
@@ -7004,7 +7017,7 @@
         event.preventDefault();
       }
 
-      if (!window.IS_AUTHENTICATED) {
+      if (!window.IS_AUTHENTICATED && !IS_PLUS2_MODE) {
         const toast = document.getElementById('minimalAuthToast');
         if (toast) {
           toast.classList.add('show');

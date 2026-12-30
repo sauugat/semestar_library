@@ -174,6 +174,102 @@ test('+2 routes, upload permissions, and BIT vs +2 note isolation work end-to-en
   });
   assert.equal(stuUp.status, 403);
 
+  // Also upload a non-+2 BIT file (via admin) to verify unauthenticated callers cannot access BIT notes
+  await db.run(
+    `INSERT INTO students (studentId, name, email, role, passwordHash, semester, department, account_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    'p2_admin_1', 'Admin P2', 'a_p2@gandaki.edu.np', 'admin', bcrypt.hashSync(teacherPass, 10), null, 'BIT', 'active'
+  );
+  const adminToken = await login('p2_admin_1', teacherPass);
+  const bitAdminForm = new FormData();
+  bitAdminForm.append('files', new Blob(['bit private notes'], { type: 'application/pdf' }), 'bit_secret.pdf');
+  bitAdminForm.append('title', 'BIT Secret Note');
+  bitAdminForm.append('semester', 'Semester 1');
+  bitAdminForm.append('subject', 'BCT111');
+  bitAdminForm.append('audience_scope', 'all_students');
+  const bitAdminUp = await fetch(`${baseUrl}/api/files/upload`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: bitAdminForm
+  });
+  assert.equal(bitAdminUp.status, 200);
+  const bitFileId = (await bitAdminUp.json()).files[0].id;
+
+  // Unauthenticated visitor can read +2 files, stats, details, view, and download without login
+  const guestPlus2FilesRes = await fetch(`${baseUrl}/api/files?semester=%2B2`);
+  assert.equal(guestPlus2FilesRes.status, 200);
+  const guestPlus2Files = await guestPlus2FilesRes.json();
+  assert.equal(guestPlus2Files.some(f => f.id === phyFileId), true);
+  assert.equal(guestPlus2Files.some(f => f.id === bitFileId), false);
+  const guestPhyEntry = guestPlus2Files.find(f => f.id === phyFileId);
+  assert.equal(guestPhyEntry.canDelete, false);
+  assert.equal(guestPhyEntry.uploadedBy, null);
+
+  const guestPlus2LibFilesRes = await fetch(`${baseUrl}/api/library/files?semester=%2B2&subject=Physics`);
+  assert.equal(guestPlus2LibFilesRes.status, 200);
+  const guestPlus2LibFiles = await guestPlus2LibFilesRes.json();
+  assert.equal(guestPlus2LibFiles.some(f => f.id === phyFileId), true);
+  assert.equal(guestPlus2LibFiles.find(f => f.id === phyFileId).uploadedBy, null);
+  assert.equal(guestPlus2LibFiles.find(f => f.id === phyFileId).canDelete, false);
+
+  const guestPlus2StatsRes = await fetch(`${baseUrl}/api/library/stats?semester=%2B2`);
+  assert.equal(guestPlus2StatsRes.status, 200);
+  const guestPlus2Stats = await guestPlus2StatsRes.json();
+  assert.equal(guestPlus2Stats.some(s => s.subject === 'Physics' && s.semester === '+2'), true);
+
+  const guestDetailRes = await fetch(`${baseUrl}/api/files/${phyFileId}`);
+  assert.equal(guestDetailRes.status, 200);
+  const guestDetail = await guestDetailRes.json();
+  assert.equal(guestDetail.id, phyFileId);
+  assert.equal(guestDetail.uploadedBy, null);
+  assert.equal(guestDetail.canDelete, false);
+
+  const guestViewRes = await fetch(`${baseUrl}/api/files/${phyFileId}/view`);
+  assert.equal(guestViewRes.status, 200);
+  const guestDownloadRes = await fetch(`${baseUrl}/api/files/${phyFileId}/download`);
+  assert.equal(guestDownloadRes.status, 200);
+
+  // Unauthenticated visitor MUST stay blocked from BIT files and all write endpoints
+  assert.equal((await fetch(`${baseUrl}/api/files`)).status, 401);
+  assert.equal((await fetch(`${baseUrl}/api/files/${bitFileId}`)).status, 401);
+  assert.equal((await fetch(`${baseUrl}/api/files/${bitFileId}/view`)).status, 401);
+  assert.equal((await fetch(`${baseUrl}/api/files/${bitFileId}/download`)).status, 401);
+  assert.equal((await fetch(`${baseUrl}/api/files/${bitFileId}/office-preview-url`)).status, 401);
+  assert.equal((await fetch(`${baseUrl}/api/files/99999999`)).status, 401);
+  assert.equal((await fetch(`${baseUrl}/api/files/${phyFileId}`, { method: 'DELETE' })).status, 401);
+  assert.equal((await fetch(`${baseUrl}/api/files/${phyFileId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: 'Should Fail' })
+  })).status, 401);
+  const guestUploadForm = new FormData();
+  guestUploadForm.append('files', new Blob(['nope'], { type: 'application/pdf' }), 'nope.pdf');
+  guestUploadForm.append('semester', '+2');
+  guestUploadForm.append('subject', 'Physics');
+  assert.equal((await fetch(`${baseUrl}/api/files/upload`, { method: 'POST', body: guestUploadForm })).status, 401);
+
+  // Also test office-preview-url allows public +2 PPTX and stays 401 on BIT PPTX
+  const pptForm = new FormData();
+  pptForm.append('files', new Blob(['fake ppt'], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }), 'slides.pptx');
+  pptForm.append('semester', '+2');
+  pptForm.append('subject', 'Physics');
+  const pptUp = await fetch(`${baseUrl}/api/files/upload`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${teacherToken}` },
+    body: pptForm
+  });
+  assert.equal(pptUp.status, 200);
+  const pptFileId = (await pptUp.json()).files[0].id;
+  const guestOfficeRes = await fetch(`${baseUrl}/api/files/${pptFileId}/office-preview-url`);
+  assert.equal(guestOfficeRes.status, 200);
+  await fetch(`${baseUrl}/api/files/${pptFileId}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${teacherToken}` }
+  });
+  await fetch(`${baseUrl}/api/files/${bitFileId}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${adminToken}` }
+  });
+
   // Teacher still blocked from unassigned BIT subject ELX111
   const bitUnauthForm = new FormData();
   bitUnauthForm.append('files', new Blob(['elx'], { type: 'application/pdf' }), 'elx.pdf');

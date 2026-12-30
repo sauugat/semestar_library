@@ -3058,8 +3058,37 @@ const {
   PLUS2_SEMESTER_LABEL,
   normalizePlus2Semester,
   isPlus2Subject,
-  normalizePlus2SubjectName
+  normalizePlus2SubjectName,
+  isPublicPlus2File
 } = require('./lib/plus2-subjects');
+
+function hasAuthenticatedCaller(req) {
+  return Boolean((req.user && req.user.studentId) || (req.session && req.session.studentId));
+}
+
+async function isPublicPlus2FileById(req) {
+  const fileId = parseInt(req.params.id, 10);
+  if (!fileId || Number.isNaN(fileId)) return false;
+  const file = await db.get(
+    'SELECT semester, cohort_id, semester_no, audience_scope FROM files WHERE id = ?',
+    fileId
+  );
+  return isPublicPlus2File(file);
+}
+
+function allowPublicPlus2(checkFn) {
+  return (req, res, next) => {
+    if (hasAuthenticatedCaller(req) || req.isSuspended) {
+      return requireLogin(req, res, next);
+    }
+    Promise.resolve(checkFn(req))
+      .then((allowed) => {
+        if (allowed) return next();
+        return res.status(401).json({ message: 'Authentication required. Please sign in.' });
+      })
+      .catch(next);
+  };
+}
 
 async function authorizeLibraryTeacherSubject(db, teacherUserId, subjectInput, semesterInput = null) {
   if (isPlus2Subject(subjectInput, semesterInput)) {
@@ -3837,10 +3866,10 @@ app.post('/api/files/record-upload', requireLogin, async (req, res) => {
   });
 });
 
-// Fetch details of a single file/material by ID
-app.get(['/api/files/:id', '/api/library/files/:id'], requireLogin, async (req, res) => {
+// Fetch details of a single file/material by ID (public read-only for +2 files)
+app.get(['/api/files/:id', '/api/library/files/:id'], allowPublicPlus2(isPublicPlus2FileById), async (req, res) => {
   const fileId = req.params.id;
-  const currentStudentId = req.student?.studentId || req.session?.studentId;
+  const currentStudentId = req.student?.studentId || req.session?.studentId || null;
 
   if (!fileId || isNaN(parseInt(fileId, 10))) {
     return res.status(400).json({ message: 'Invalid file ID' });
@@ -3859,7 +3888,7 @@ app.get(['/api/files/:id', '/api/library/files/:id'], requireLogin, async (req, 
   `;
 
   const [viewerIsAdmin, file, context] = await Promise.all([
-    req.student ? Promise.resolve(req.student.role === 'admin') : isStudentAdmin(currentStudentId),
+    req.student ? Promise.resolve(req.student.role === 'admin') : (currentStudentId ? isStudentAdmin(currentStudentId) : Promise.resolve(false)),
     db.get(query, currentStudentId, parseInt(fileId, 10)),
     getAcademicContext(db, req)
   ]);
@@ -3870,6 +3899,7 @@ app.get(['/api/files/:id', '/api/library/files/:id'], requireLogin, async (req, 
 
   const processed = {
     ...file,
+    uploadedBy: context.authenticated ? file.uploadedBy : null,
     cohortId: file.cohort_id || file.cohortId || null,
     cohort_id: file.cohort_id || file.cohortId || null,
     semesterNo: file.semester_no !== undefined ? file.semester_no : (file.semesterNo !== undefined ? file.semesterNo : null),
@@ -3878,13 +3908,13 @@ app.get(['/api/files/:id', '/api/library/files/:id'], requireLogin, async (req, 
     audience_scope: file.audience_scope || file.audienceScope || 'cohort',
     uploaderRole: file.uploaderRole || 'student',
     isOfficial: file.uploaderRole === 'admin',
-    canDelete: viewerIsAdmin || file.uploadedBy === currentStudentId
+    canDelete: Boolean(context.authenticated && (viewerIsAdmin || file.uploadedBy === currentStudentId))
   };
 
   res.json(processed);
 });
 
-app.get('/api/files', requireLogin, async (req, res) => {
+app.get('/api/files', allowPublicPlus2((req) => normalizePlus2Semester(req.query.semester) === PLUS2_SEMESTER_LABEL), async (req, res) => {
   const limit = req.query.limit ? Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 200) : 100;
   const offset = req.query.offset ? Math.max(parseInt(req.query.offset, 10) || 0, 0) : 0;
 
@@ -3908,6 +3938,9 @@ app.get('/api/files', requireLogin, async (req, res) => {
   if (isPlus2Query) {
     whereSql += ' AND files.semester = ?';
     whereParams.push(PLUS2_SEMESTER_LABEL);
+    if (!context.authenticated) {
+      whereSql += ' AND files.cohort_id IS NULL AND files.semester_no IS NULL';
+    }
   } else {
     whereSql += " AND COALESCE(files.semester, '') != ?";
     whereParams.push(PLUS2_SEMESTER_LABEL);
@@ -3990,6 +4023,7 @@ app.get('/api/files', requireLogin, async (req, res) => {
 
   const processed = files.map(f => ({
     ...f,
+    uploadedBy: context.authenticated ? f.uploadedBy : null,
     cohortId: f.cohort_id || f.cohortId || null,
     cohort_id: f.cohort_id || f.cohortId || null,
     semesterNo: f.semester_no !== undefined ? f.semester_no : (f.semesterNo !== undefined ? f.semesterNo : null),
@@ -3998,7 +4032,7 @@ app.get('/api/files', requireLogin, async (req, res) => {
     audience_scope: f.audience_scope || f.audienceScope || 'cohort',
     uploaderRole: f.uploaderRole || 'student',
     isOfficial: f.uploaderRole === 'admin',
-    canDelete: viewerIsAdmin || f.uploadedBy === currentViewerId || (context.role === 'teacher' && (isPlus2Subject(f.subject, f.semester) || teacherSubjectSet.has(String(f.subject || '').trim().toLowerCase())))
+    canDelete: Boolean(context.authenticated && (viewerIsAdmin || f.uploadedBy === currentViewerId || (context.role === 'teacher' && (isPlus2Subject(f.subject, f.semester) || teacherSubjectSet.has(String(f.subject || '').trim().toLowerCase())))))
   }));
 
   res.json(processed);
@@ -4345,7 +4379,7 @@ async function servePrivateSupabaseLegacyFallback(res, file, { inline = false, m
   return false;
 }
 
-app.get(['/api/files/:id/download', '/api/files/download/:id'], requireLogin, async (req, res) => {
+app.get(['/api/files/:id/download', '/api/files/download/:id'], allowPublicPlus2(isPublicPlus2FileById), async (req, res) => {
   const fileId = req.params.id;
   const [file, context] = await Promise.all([
     db.get('SELECT * FROM files WHERE id = ?', fileId),
@@ -4376,8 +4410,8 @@ app.get(['/api/files/:id/download', '/api/files/download/:id'], requireLogin, as
   });
 });
 
-// Generate a short-lived signed URL for Office file preview (requires student authentication)
-app.get(['/api/files/:id/office-preview-url', '/api/files/:id/office-preview'], requireLogin, async (req, res) => {
+// Generate a short-lived signed URL for Office file preview (public read-only for +2 files)
+app.get(['/api/files/:id/office-preview-url', '/api/files/:id/office-preview'], allowPublicPlus2(isPublicPlus2FileById), async (req, res) => {
   const fileId = parseInt(req.params.id, 10);
   if (!fileId || isNaN(fileId)) {
     return res.status(400).json({ message: 'Invalid file ID' });
@@ -4399,7 +4433,7 @@ app.get(['/api/files/:id/office-preview-url', '/api/files/:id/office-preview'], 
   res.json(previewData);
 });
 
-app.post('/api/files/:id/office-preview', requireLogin, async (req, res) => {
+app.post('/api/files/:id/office-preview', allowPublicPlus2(isPublicPlus2FileById), async (req, res) => {
   const fileId = parseInt(req.params.id, 10);
   if (!fileId || isNaN(fileId)) {
     return res.status(400).json({ message: 'Invalid file ID' });
@@ -4476,8 +4510,8 @@ app.get('/api/files/:id/office-public', async (req, res) => {
   return res.sendFile(path.resolve(filePath));
 });
 
-// View a file in-browser (requires login) — displays preview/inline instead of downloading
-app.get('/api/files/:id/view', requireLogin, async (req, res) => {
+// View a file in-browser (public read-only for +2 files; login required for all other files)
+app.get('/api/files/:id/view', allowPublicPlus2(isPublicPlus2FileById), async (req, res) => {
   const [file, context] = await Promise.all([
     db.get('SELECT * FROM files WHERE id = ?', req.params.id),
     getAcademicContext(db, req)
@@ -4780,7 +4814,9 @@ app.get('/api/library/subjects', async (req, res) => {
     requestedCohortId: req.query.cohortId || req.query.cohort_id,
     requestedSemester: req.query.semester || req.query.semester_no
   });
-  const trackSql = isPlus2Query ? ' AND files.semester = ?' : " AND COALESCE(files.semester, '') != ?";
+  const trackSql = isPlus2Query
+    ? (context.authenticated ? ' AND files.semester = ?' : ' AND files.semester = ? AND files.cohort_id IS NULL AND files.semester_no IS NULL')
+    : " AND COALESCE(files.semester, '') != ?";
 
   const subjects = await db.all(`
     SELECT subject, COUNT(*) AS fileCount, COUNT(DISTINCT chapter) AS chapterCount
@@ -4826,7 +4862,9 @@ app.get('/api/library/stats', async (req, res) => {
     requestedCohortId: req.query.cohortId || req.query.cohort_id,
     requestedSemester: req.query.semester || req.query.semester_no
   });
-  const trackSql = isPlus2Query ? ' AND files.semester = ?' : " AND COALESCE(files.semester, '') != ?";
+  const trackSql = isPlus2Query
+    ? (context.authenticated ? ' AND files.semester = ?' : ' AND files.semester = ? AND files.cohort_id IS NULL AND files.semester_no IS NULL')
+    : " AND COALESCE(files.semester, '') != ?";
 
   const stats = await db.all(`
     SELECT semester, subject, chapter, COUNT(*) AS fileCount
@@ -5354,6 +5392,9 @@ app.get('/api/library/files', async (req, res) => {
   if (isPlus2Query) {
     query += ' AND files.semester = ?';
     params.push(PLUS2_SEMESTER_LABEL);
+    if (!context.authenticated) {
+      query += ' AND files.cohort_id IS NULL AND files.semester_no IS NULL';
+    }
   } else {
     query += " AND COALESCE(files.semester, '') != ?";
     params.push(PLUS2_SEMESTER_LABEL);
@@ -5373,6 +5414,7 @@ app.get('/api/library/files', async (req, res) => {
   const files = await db.all(query, ...params);
   const processed = files.map(f => ({
     ...f,
+    uploadedBy: context.authenticated ? f.uploadedBy : null,
     cohortId: f.cohort_id || f.cohortId || null,
     cohort_id: f.cohort_id || f.cohortId || null,
     semesterNo: f.semester_no !== undefined ? f.semester_no : (f.semesterNo !== undefined ? f.semesterNo : null),
@@ -5381,7 +5423,7 @@ app.get('/api/library/files', async (req, res) => {
     audience_scope: f.audience_scope || f.audienceScope || 'cohort',
     uploaderRole: f.uploaderRole || 'student',
     isOfficial: f.uploaderRole === 'admin',
-    canDelete: viewerIsAdmin || f.uploadedBy === studentId || (context.role === 'teacher' && (isPlus2Subject(f.subject, f.semester) || teacherSubjectSet.has(String(f.subject || '').trim().toLowerCase())))
+    canDelete: Boolean(context.authenticated && (viewerIsAdmin || f.uploadedBy === studentId || (context.role === 'teacher' && (isPlus2Subject(f.subject, f.semester) || teacherSubjectSet.has(String(f.subject || '').trim().toLowerCase())))))
   }));
 
   res.json(processed);

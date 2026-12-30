@@ -16,6 +16,42 @@
     </svg>
   `;
 
+  const KATEX_CSS_URL = 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css';
+  const KATEX_JS_URL = 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js';
+  let katexPromise = null;
+
+  function ensureKatexLoaded() {
+    if (window.katex && typeof window.katex.renderToString === 'function') {
+      return Promise.resolve(true);
+    }
+    if (katexPromise) return katexPromise;
+    katexPromise = new Promise((resolve) => {
+      if (!document.querySelector('link[data-fai-katex], link[href*="katex.min.css"]')) {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = KATEX_CSS_URL;
+        link.crossOrigin = 'anonymous';
+        link.setAttribute('data-fai-katex', '1');
+        document.head.appendChild(link);
+      }
+      const existing = document.querySelector('script[src*="katex.min.js"]');
+      if (existing) {
+        if (window.katex && typeof window.katex.renderToString === 'function') return resolve(true);
+        existing.addEventListener('load', () => resolve(Boolean(window.katex)), { once: true });
+        existing.addEventListener('error', () => resolve(false), { once: true });
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = KATEX_JS_URL;
+      script.crossOrigin = 'anonymous';
+      script.async = true;
+      script.onload = () => resolve(Boolean(window.katex));
+      script.onerror = () => resolve(false);
+      document.head.appendChild(script);
+    });
+    return katexPromise;
+  }
+
   function escapeHtml(str) {
     return String(str || '')
       .replace(/&/g, '&amp;')
@@ -24,36 +60,173 @@
       .replace(/"/g, '&quot;');
   }
 
-  function renderSimpleMarkdown(text) {
-    const safe = escapeHtml(text || '');
-    const withInline = safe
-      .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+  function renderMathExpr(expr, displayMode) {
+    const trimmed = String(expr || '').trim();
+    if (!trimmed) return '';
+    if (window.katex && typeof window.katex.renderToString === 'function') {
+      try {
+        const html = window.katex.renderToString(trimmed, {
+          displayMode: Boolean(displayMode),
+          throwOnError: false,
+          strict: 'ignore',
+          trust: false
+        });
+        return displayMode ? `<div class="fai-math-block">${html}</div>` : `<span class="fai-math-inline">${html}</span>`;
+      } catch (_) {}
+    }
+    const raw = displayMode ? `$$${trimmed}$$` : `$${trimmed}$`;
+    return displayMode
+      ? `<div class="fai-math-block fai-math-fallback"><code>${escapeHtml(raw)}</code></div>`
+      : `<code class="fai-math-fallback">${escapeHtml(raw)}</code>`;
+  }
+
+  function formatInlineText(rawText, mathSlots) {
+    const inlineCodeSlots = [];
+    // Protect inline code first
+    let work = String(rawText || '').replace(/`([^`\n]+)`/g, (_, code) => {
+      const idx = inlineCodeSlots.length;
+      inlineCodeSlots.push(`<code>${escapeHtml(code)}</code>`);
+      return `\u0000IC${idx}\u0000`;
+    });
+
+    // Extract inline LaTeX \( ... \) and $ ... $ before escaping / markdown rules
+    work = work.replace(/\\\(([\s\S]+?)\\\)/g, (_, expr) => {
+      const idx = mathSlots.length;
+      mathSlots.push({ expr, display: false });
+      return `\u0000MT${idx}\u0000`;
+    });
+    work = work.replace(/(?<!\\)\$(?!\s)((?:\\.|[^$\n])+?)(?<!\s)\$/g, (_, expr) => {
+      const idx = mathSlots.length;
+      mathSlots.push({ expr, display: false });
+      return `\u0000MT${idx}\u0000`;
+    });
+
+    // Escape remaining text, then apply lightweight markdown styling
+    work = escapeHtml(work)
+      .replace(/\*\*\*([^*\n]+)\*\*\*/g, '<strong><em>$1</em></strong>')
       .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+      .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
 
-    const lines = withInline.split(/\r?\n/);
+    work = work.replace(/\u0000IC(\d+)\u0000/g, (_, i) => inlineCodeSlots[Number(i)] || '');
+    work = work.replace(/\u0000MT(\d+)\u0000/g, (_, i) => {
+      const slot = mathSlots[Number(i)];
+      return slot ? renderMathExpr(slot.expr, slot.display) : '';
+    });
+    return work;
+  }
+
+  function renderRichMarkdown(text) {
+    const normalized = String(text || '').replace(/\r\n?/g, '\n');
+    if (!normalized.trim()) return '<p></p>';
+
+    const codeBlockSlots = [];
+    const mathSlots = [];
+
+    // 1. Protect fenced code blocks
+    let work = normalized.replace(/```([a-zA-Z0-9_#-]*)[ \t]*\n([\s\S]*?)```/g, (_, lang, code) => {
+      const idx = codeBlockSlots.length;
+      const cleanCode = code.replace(/\n$/, '');
+      codeBlockSlots.push(`<pre class="fai-pre"><code>${escapeHtml(cleanCode)}</code></pre>`);
+      return `\n\u0000CB${idx}\u0000\n`;
+    });
+
+    // 2. Protect display math blocks: $$ ... $$ and \[ ... \]
+    work = work.replace(/\$\$([\s\S]+?)\$\$/g, (_, expr) => {
+      const idx = mathSlots.length;
+      mathSlots.push({ expr, display: true });
+      return `\n\u0000DM${idx}\u0000\n`;
+    });
+    work = work.replace(/\\\[([\s\S]+?)\\\]/g, (_, expr) => {
+      const idx = mathSlots.length;
+      mathSlots.push({ expr, display: true });
+      return `\n\u0000DM${idx}\u0000\n`;
+    });
+
+    const lines = work.split('\n');
     const out = [];
-    let inList = false;
+    let listType = null;
 
-    for (const line of lines) {
-      const bulletMatch = line.match(/^\s*[-*•]\s+(.*)$/);
-      if (bulletMatch) {
-        if (!inList) {
+    const closeList = () => {
+      if (listType) {
+        out.push(`</${listType}>`);
+        listType = null;
+      }
+    };
+
+    for (const rawLine of lines) {
+      const trimmed = rawLine.trim();
+      if (!trimmed) {
+        closeList();
+        continue;
+      }
+
+      const codeMatch = trimmed.match(/^\u0000CB(\d+)\u0000$/);
+      if (codeMatch) {
+        closeList();
+        out.push(codeBlockSlots[Number(codeMatch[1])] || '');
+        continue;
+      }
+
+      const dmMatch = trimmed.match(/^\u0000DM(\d+)\u0000$/);
+      if (dmMatch) {
+        closeList();
+        const slot = mathSlots[Number(dmMatch[1])];
+        out.push(slot ? renderMathExpr(slot.expr, true) : '');
+        continue;
+      }
+
+      const headingMatch = trimmed.match(/^#{1,4}\s+(.*)$/);
+      if (headingMatch) {
+        closeList();
+        out.push(`<p class="fai-h">${formatInlineText(headingMatch[1], mathSlots)}</p>`);
+        continue;
+      }
+
+      const ulMatch = rawLine.match(/^\s*[-*•]\s+(.*)$/);
+      if (ulMatch) {
+        if (listType !== 'ul') {
+          closeList();
           out.push('<ul>');
-          inList = true;
+          listType = 'ul';
         }
-        out.push(`<li>${bulletMatch[1]}</li>`);
+        out.push(`<li>${formatInlineText(ulMatch[1], mathSlots)}</li>`);
+        continue;
+      }
+
+      const olMatch = rawLine.match(/^\s*\d+[.)]\s+(.*)$/);
+      if (olMatch) {
+        if (listType !== 'ol') {
+          closeList();
+          out.push('<ol>');
+          listType = 'ol';
+        }
+        out.push(`<li>${formatInlineText(olMatch[1], mathSlots)}</li>`);
+        continue;
+      }
+
+      closeList();
+      // Handle lines that accidentally contain an embedded display math placeholder
+      const withDisplayMath = trimmed.replace(/\u0000DM(\d+)\u0000/g, (_, idx) => {
+        const slot = mathSlots[Number(idx)];
+        return slot ? renderMathExpr(slot.expr, true) : '';
+      });
+      if (withDisplayMath !== trimmed) {
+        const parts = trimmed.split(/(\u0000DM\d+\u0000)/g);
+        for (const part of parts) {
+          const m = part.match(/^\u0000DM(\d+)\u0000$/);
+          if (m) {
+            const slot = mathSlots[Number(m[1])];
+            out.push(slot ? renderMathExpr(slot.expr, true) : '');
+          } else if (part.trim()) {
+            out.push(`<p>${formatInlineText(part.trim(), mathSlots)}</p>`);
+          }
+        }
       } else {
-        if (inList) {
-          out.push('</ul>');
-          inList = false;
-        }
-        if (line.trim()) {
-          out.push(`<p>${line}</p>`);
-        }
+        out.push(`<p>${formatInlineText(trimmed, mathSlots)}</p>`);
       }
     }
-    if (inList) out.push('</ul>');
+
+    closeList();
     return out.join('') || '<p></p>';
   }
 
@@ -145,6 +318,17 @@
       });
     }
 
+    function renderAssistantMessage(el, markdown) {
+      el.dataset.rawMd = markdown || '';
+      el.innerHTML = renderRichMarkdown(markdown);
+    }
+
+    function rerenderAssistantMessages() {
+      els.messages.querySelectorAll('.fai-msg.assistant[data-raw-md]').forEach((el) => {
+        el.innerHTML = renderRichMarkdown(el.dataset.rawMd || '');
+      });
+    }
+
     function appendMessage(role, content = '') {
       const welcome = els.messages.querySelector('.fai-welcome');
       if (welcome) welcome.remove();
@@ -155,7 +339,7 @@
       } else if (role === 'assistant' && !content) {
         el.innerHTML = '<div class="fai-typing" aria-label="Thinking"><span></span><span></span><span></span></div>';
       } else {
-        el.innerHTML = renderSimpleMarkdown(content);
+        renderAssistantMessage(el, content);
       }
       els.messages.appendChild(el);
       els.messages.scrollTop = els.messages.scrollHeight;
@@ -167,6 +351,9 @@
       els.root.classList.toggle('is-open', state.isOpen);
       els.fab.setAttribute('aria-expanded', state.isOpen ? 'true' : 'false');
       if (state.isOpen) {
+        ensureKatexLoaded().then((loaded) => {
+          if (loaded) rerenderAssistantMessages();
+        });
         setTimeout(() => {
           try { els.input.focus(); } catch (_) {}
         }, 220);
@@ -286,11 +473,14 @@
               try { payload = JSON.parse(dataStr); } catch (_) { continue; }
               if (eventType === 'delta' && payload.text) {
                 fullReply += payload.text;
-                botEl.innerHTML = renderSimpleMarkdown(fullReply);
+                renderAssistantMessage(botEl, fullReply);
                 els.messages.scrollTop = els.messages.scrollHeight;
               } else if (eventType === 'result' && payload.reply) {
                 fullReply = payload.reply;
-                botEl.innerHTML = renderSimpleMarkdown(fullReply);
+                renderAssistantMessage(botEl, fullReply);
+                ensureKatexLoaded().then((loaded) => {
+                  if (loaded) renderAssistantMessage(botEl, fullReply);
+                });
                 els.messages.scrollTop = els.messages.scrollHeight;
               } else if (eventType === 'error') {
                 throw new Error(payload.message || 'AI response interrupted.');
@@ -300,7 +490,10 @@
         } else {
           const data = await res.json();
           fullReply = data.reply || data.answer || '';
-          botEl.innerHTML = renderSimpleMarkdown(fullReply);
+          renderAssistantMessage(botEl, fullReply);
+          ensureKatexLoaded().then((loaded) => {
+            if (loaded) renderAssistantMessage(botEl, fullReply);
+          });
         }
 
         if (!fullReply.trim()) {

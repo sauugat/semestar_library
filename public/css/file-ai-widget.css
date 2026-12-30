@@ -386,11 +386,12 @@ body.dark-mode .fai-fab-mascot {
 }
 
 .fai-msg {
-  max-width: 86%;
-  padding: 9px 12px;
+  max-width: 92%;
+  padding: 10px 13px;
   border-radius: 16px;
-  font-size: 12.8px;
-  line-height: 1.48;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
   word-wrap: break-word;
   overflow-wrap: anywhere;
   animation: faiMsgIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -433,17 +434,77 @@ body.dark-mode .fai-msg.error {
   margin-bottom: 0;
 }
 
-.fai-msg ul {
+.fai-msg ul,
+.fai-msg ol {
   margin: 4px 0 6px;
-  padding-left: 17px;
+  padding-left: 18px;
 }
 
-.fai-msg ul:last-child {
+.fai-msg ul:last-child,
+.fai-msg ol:last-child {
   margin-bottom: 0;
 }
 
 .fai-msg li {
-  margin-bottom: 2px;
+  margin-bottom: 3px;
+}
+
+.fai-msg .fai-h {
+  margin: 6px 0 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--fai-text);
+}
+
+.fai-msg .fai-h:first-child {
+  margin-top: 0;
+}
+
+.fai-msg .fai-pre {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(127, 127, 127, 0.14);
+  overflow-x: auto;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.fai-msg .fai-pre code {
+  padding: 0;
+  background: transparent;
+}
+
+.fai-msg .fai-math-block {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: rgba(127, 127, 127, 0.09);
+  border: 1px solid rgba(127, 127, 127, 0.14);
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-align: center;
+  max-width: 100%;
+}
+
+.fai-msg .fai-math-block:first-child {
+  margin-top: 0;
+}
+
+.fai-msg .fai-math-block:last-child {
+  margin-bottom: 0;
+}
+
+.fai-msg .fai-math-block .katex-display {
+  margin: 0;
+}
+
+.fai-msg .katex {
+  font-size: 1.04em;
+}
+
+.fai-msg .fai-math-inline .katex {
+  font-size: 1.02em;
 }
 
 .fai-msg code {

@@ -549,14 +549,17 @@
       }
     }
 
+    const SLEEP_IDLE_MS = 30000;
+
     function scheduleSleep() {
       clearTimer('sleepTimer');
-      if (state.isBusy || state.mascotState === 'writing-question' || state.mascotState === 'confused') return;
+      if (!els.root.classList.contains('is-visible')) return;
+      if (state.isBusy || state.mascotState === 'success' || state.mascotState === 'confused' || state.mascotState === 'sleeping') return;
       state.sleepTimer = setTimeout(() => {
-        if (!state.isBusy && !els.input.value.trim()) {
+        if (!state.isBusy && els.root.classList.contains('is-visible')) {
           setMascotState('sleeping');
         }
-      }, 35000);
+      }, SLEEP_IDLE_MS);
     }
 
     function setMascotState(nextState, { autoRevertMs = 0 } = {}) {
@@ -574,20 +577,23 @@
           setMascotState(els.input.value.trim() ? 'writing-question' : 'idle');
         }, autoRevertMs);
       }
-      if (safeState === 'idle') {
+      if (safeState === 'idle' || safeState === 'writing-question') {
         scheduleSleep();
-      } else if (safeState !== 'sleeping') {
+      } else {
         clearTimer('sleepTimer');
       }
     }
 
-    function wakeFromSleep() {
+    function touchWidgetActivity() {
+      if (state.isBusy) return;
       if (state.mascotState === 'sleeping') {
         setMascotState(els.input.value.trim() ? 'writing-question' : 'idle');
-      } else if (state.mascotState === 'idle') {
+      } else if (state.mascotState === 'idle' || state.mascotState === 'writing-question') {
         scheduleSleep();
       }
     }
+
+    const wakeFromSleep = touchWidgetActivity;
 
     function renderWelcome() {
       els.messages.innerHTML = '';
@@ -645,8 +651,12 @@
     function setVisible(visible) {
       const show = Boolean(visible && state.file && state.file.id);
       els.root.classList.toggle('is-visible', show);
-      if (!show && state.isOpen) {
-        setOpen(false);
+      if (show) {
+        touchWidgetActivity();
+      } else {
+        clearTimer('sleepTimer');
+        clearTimer('revertTimer');
+        if (state.isOpen) setOpen(false);
       }
     }
 
@@ -774,8 +784,8 @@
                   setMascotState('generating');
                   state.answerTimer = setTimeout(() => {
                     if (state.isBusy) setMascotState('answering');
-                  }, 420);
-                } else if (deltaCount >= 3 && state.mascotState === 'generating') {
+                  }, 600);
+                } else if (deltaCount >= 4 && state.mascotState === 'generating') {
                   clearTimer('answerTimer');
                   setMascotState('answering');
                 }
@@ -813,7 +823,7 @@
         state.history.push({ role: 'assistant', content: fullReply });
         clearTimer('answerTimer');
         setBusyUI(false);
-        setMascotState('success', { autoRevertMs: 2400 });
+        setMascotState('success', { autoRevertMs: 2600 });
       } catch (err) {
         clearTimer('answerTimer');
         if (err && err.name === 'AbortError') {
@@ -831,7 +841,12 @@
       }
     }
 
-    els.fab.addEventListener('pointerenter', wakeFromSleep);
+    // Any touch/interaction inside the widget wakes the mascot and resets the 30s sleep countdown
+    ['pointerdown', 'touchstart', 'pointerenter', 'focusin', 'keydown'].forEach((evt) => {
+      els.root.addEventListener(evt, touchWidgetActivity, { passive: true });
+    });
+    els.messages.addEventListener('scroll', touchWidgetActivity, { passive: true });
+
     els.fab.addEventListener('click', () => setOpen(!state.isOpen));
     els.mascotBtn.addEventListener('click', () => setOpen(false));
     els.closeBtn.addEventListener('click', () => setOpen(false));
@@ -841,8 +856,7 @@
         state.abortCtrl = null;
       }
       clearTimer('answerTimer');
-      state.isBusy = false;
-      els.sendBtn.disabled = false;
+      setBusyUI(false);
       els.input.value = '';
       syncInputState();
       autoGrow();
@@ -850,7 +864,6 @@
       setMascotState('idle');
       renderWelcome();
     });
-    els.input.addEventListener('focus', wakeFromSleep);
     els.input.addEventListener('input', () => {
       autoGrow();
       syncInputState();

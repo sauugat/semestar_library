@@ -525,6 +525,7 @@
       isBusy: false,
       history: [],
       abortCtrl: null,
+      activeTyper: null,
       mascotState: 'idle',
       revertTimer: null,
       sleepTimer: null,
@@ -602,14 +603,168 @@
       els.panel.classList.remove('has-messages');
     }
 
-    function renderAssistantMessage(el, markdown) {
+    function renderAssistantMessage(el, markdown, { showCaret = false } = {}) {
       el.dataset.rawMd = markdown || '';
       el.innerHTML = renderRichMarkdown(markdown);
+      el.classList.toggle('is-streaming', Boolean(showCaret));
+      if (showCaret) {
+        const caret = document.createElement('span');
+        caret.className = 'fai-stream-caret';
+        caret.setAttribute('aria-hidden', 'true');
+        const target = el.querySelector('p:last-child, li:last-child');
+        if (target && target === el.lastElementChild) {
+          target.appendChild(caret);
+        } else {
+          el.appendChild(caret);
+        }
+      }
+    }
+
+    function nextTypeStep(target, cursor, allowPartialMath) {
+      if (cursor >= target.length) return { end: cursor, delay: 40 };
+      const wsMatch = target.slice(cursor).match(/^\s*/);
+      const contentStart = cursor + (wsMatch ? wsMatch[0].length : 0);
+      const rest = target.slice(contentStart);
+
+      if (!rest.length) return { end: target.length, delay: 30 };
+
+      // 1. ALWAYS keep complete LaTeX expressions atomic so raw "\frac" or "$\tan" never flashes mid-typing
+      if (rest.startsWith('$$')) {
+        const close = target.indexOf('$$', contentStart + 2);
+        if (close !== -1) return { end: close + 2, delay: 180 };
+        if (!allowPartialMath) return { end: cursor, delay: 40 };
+      } else if (rest.startsWith('\\[')) {
+        const close = target.indexOf('\\]', contentStart + 2);
+        if (close !== -1) return { end: close + 2, delay: 180 };
+        if (!allowPartialMath) return { end: cursor, delay: 40 };
+      } else if (rest.startsWith('\\(')) {
+        const close = target.indexOf('\\)', contentStart + 2);
+        if (close !== -1) return { end: close + 2, delay: 95 };
+        if (!allowPartialMath) return { end: cursor, delay: 40 };
+      } else if (rest.startsWith('$') && rest.length > 1 && !/\s/.test(rest[1])) {
+        const close = target.indexOf('$', contentStart + 1);
+        const nl = target.indexOf('\n', contentStart + 1);
+        if (close !== -1 && (nl === -1 || close < nl)) return { end: close + 1, delay: 95 };
+        if (!allowPartialMath && nl === -1) return { end: cursor, delay: 40 };
+      }
+
+      // 2. Step cleanly word-by-word (ChatGPT-style rhythm) without splitting mid-math
+      const remaining = target.length - cursor;
+      const wordsPerTick = remaining > 400 ? 3 : remaining > 180 ? 2 : 1;
+      let end = cursor;
+      for (let w = 0; w < wordsPerTick && end < target.length; w++) {
+        const seg = target.slice(end);
+        const ws = (seg.match(/^\s*/) || [''])[0];
+        const afterWs = end + ws.length;
+        if (afterWs >= target.length) { end = target.length; break; }
+        const wordMatch = target.slice(afterWs).match(/^\S+/);
+        if (!wordMatch) { end = target.length; break; }
+        const token = wordMatch[0];
+        if (w > 0 && (token.startsWith('$') || token.startsWith('\\(') || token.startsWith('\\['))) {
+          break;
+        }
+        const mathIdx = token.search(/(?<!\\)\$|\\\(|\\\[/);
+        if (mathIdx > 0) {
+          end = afterWs + mathIdx;
+          break;
+        }
+        end = afterWs + token.length;
+        if (mathIdx === 0) break;
+      }
+      const delay = remaining > 400 ? 36 : remaining > 180 ? 52 : 68;
+      return { end: Math.max(end, cursor + 1), delay };
+    }
+
+    function createStreamTyper(el) {
+      const reduced = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      let targetText = '';
+      let cursor = 0;
+      let timer = null;
+      let sourceDone = false;
+      let stopped = false;
+      let resolveDone = null;
+      const finished = new Promise((r) => { resolveDone = r; });
+
+      function complete() {
+        if (timer) { clearTimeout(timer); timer = null; }
+        renderAssistantMessage(el, targetText, { showCaret: false });
+        el.classList.remove('is-streaming');
+        if (resolveDone) { const r = resolveDone; resolveDone = null; r(true); }
+      }
+
+      function tick() {
+        timer = null;
+        if (stopped) return;
+        if (reduced) {
+          if (sourceDone) complete();
+          else if (targetText) {
+            cursor = targetText.length;
+            renderAssistantMessage(el, targetText, { showCaret: false });
+            els.messages.scrollTop = els.messages.scrollHeight;
+          }
+          return;
+        }
+        const { end: next, delay } = nextTypeStep(targetText, cursor, sourceDone);
+        if (next > cursor) {
+          cursor = next;
+          renderAssistantMessage(el, targetText.slice(0, cursor), { showCaret: true });
+          els.messages.scrollTop = els.messages.scrollHeight;
+        } else if (sourceDone) {
+          complete();
+          return;
+        }
+        if (cursor >= targetText.length) {
+          if (sourceDone) complete();
+          return;
+        }
+        timer = setTimeout(tick, delay);
+      }
+
+      function schedule() {
+        if (stopped || timer) return;
+        timer = setTimeout(tick, 0);
+      }
+
+      return {
+        setTarget(nextText) {
+          if (stopped) return;
+          targetText = String(nextText || '');
+          schedule();
+        },
+        finish() {
+          if (stopped) return finished;
+          sourceDone = true;
+          schedule();
+          return finished;
+        },
+        stop() {
+          if (stopped) return;
+          stopped = true;
+          if (timer) { clearTimeout(timer); timer = null; }
+          el.classList.remove('is-streaming');
+          if (cursor > 0) {
+            renderAssistantMessage(el, targetText.slice(0, cursor), { showCaret: false });
+          } else {
+            el.innerHTML = '';
+          }
+          if (resolveDone) { const r = resolveDone; resolveDone = null; r(false); }
+        },
+        getShownText: () => targetText.slice(0, cursor),
+        finished
+      };
+    }
+
+    function stopActiveTyper() {
+      if (state.activeTyper) {
+        state.activeTyper.stop();
+        state.activeTyper = null;
+      }
     }
 
     function rerenderAssistantMessages() {
       els.messages.querySelectorAll('.fai-msg.assistant[data-raw-md]').forEach((el) => {
-        el.innerHTML = renderRichMarkdown(el.dataset.rawMd || '');
+        const showCaret = el.classList.contains('is-streaming');
+        renderAssistantMessage(el, el.dataset.rawMd || '', { showCaret });
       });
     }
 
@@ -671,8 +826,8 @@
           state.abortCtrl.abort();
           state.abortCtrl = null;
         }
-        state.isBusy = false;
-        els.sendBtn.disabled = false;
+        stopActiveTyper();
+        setBusyUI(false);
         clearTimer('answerTimer');
         state.history = [];
         state.file = nextId ? {
@@ -724,8 +879,24 @@
       const historySnapshot = state.history.slice(-10);
       const ctrl = new AbortController();
       state.abortCtrl = ctrl;
+      stopActiveTyper();
+      const typer = createStreamTyper(botEl);
+      state.activeTyper = typer;
       let sawFirstDelta = false;
       let deltaCount = 0;
+
+      function onFirstText() {
+        if (!sawFirstDelta) {
+          sawFirstDelta = true;
+          ensureKatexLoaded().then((loaded) => {
+            if (loaded && !ctrl.signal.aborted) rerenderAssistantMessages();
+          });
+          setMascotState('generating');
+          state.answerTimer = setTimeout(() => {
+            if (state.isBusy) setMascotState('answering');
+          }, 650);
+        }
+      }
 
       try {
         const headers = {
@@ -779,64 +950,65 @@
               try { payload = JSON.parse(dataStr); } catch (_) { continue; }
               if (eventType === 'delta' && payload.text) {
                 deltaCount += 1;
-                if (!sawFirstDelta) {
-                  sawFirstDelta = true;
-                  setMascotState('generating');
-                  state.answerTimer = setTimeout(() => {
-                    if (state.isBusy) setMascotState('answering');
-                  }, 600);
-                } else if (deltaCount >= 4 && state.mascotState === 'generating') {
+                onFirstText();
+                if (deltaCount >= 4 && state.mascotState === 'generating') {
                   clearTimer('answerTimer');
                   setMascotState('answering');
                 }
                 fullReply += payload.text;
-                renderAssistantMessage(botEl, fullReply);
-                els.messages.scrollTop = els.messages.scrollHeight;
+                typer.setTarget(fullReply);
               } else if (eventType === 'result' && payload.reply) {
-                clearTimer('answerTimer');
+                onFirstText();
                 fullReply = payload.reply;
-                renderAssistantMessage(botEl, fullReply);
-                ensureKatexLoaded().then((loaded) => {
-                  if (loaded) renderAssistantMessage(botEl, fullReply);
-                });
-                els.messages.scrollTop = els.messages.scrollHeight;
+                typer.setTarget(fullReply);
               } else if (eventType === 'error') {
                 throw new Error(payload.message || 'AI response interrupted.');
               }
             }
           }
         } else {
-          setMascotState('answering');
           const data = await res.json();
           fullReply = data.reply || data.answer || '';
-          renderAssistantMessage(botEl, fullReply);
-          ensureKatexLoaded().then((loaded) => {
-            if (loaded) renderAssistantMessage(botEl, fullReply);
-          });
+          if (fullReply) {
+            onFirstText();
+            typer.setTarget(fullReply);
+          }
         }
 
         if (!fullReply.trim()) {
           throw new Error('No answer was returned. Please try again.');
         }
 
+        // Wait for ChatGPT-style typing reveal to finish cleanly before cheering!
+        const completed = await typer.finish();
+        if (!completed) {
+          return;
+        }
+        clearTimer('answerTimer');
+        ensureKatexLoaded().then((loaded) => {
+          if (loaded) renderAssistantMessage(botEl, fullReply, { showCaret: false });
+        });
         state.history.push({ role: 'user', content: question });
         state.history.push({ role: 'assistant', content: fullReply });
-        clearTimer('answerTimer');
+        if (state.activeTyper === typer) state.activeTyper = null;
         setBusyUI(false);
         setMascotState('success', { autoRevertMs: 2600 });
       } catch (err) {
         clearTimer('answerTimer');
         if (err && err.name === 'AbortError') {
+          stopActiveTyper();
           setBusyUI(false);
           setMascotState(els.input.value.trim() ? 'writing-question' : 'idle');
           return;
         }
+        stopActiveTyper();
         botEl.className = 'fai-msg error';
         botEl.textContent = err.message || 'Something went wrong. Please try again.';
         setBusyUI(false);
         setMascotState('confused', { autoRevertMs: 4000 });
       } finally {
         if (state.abortCtrl === ctrl) state.abortCtrl = null;
+        if (state.activeTyper === typer) state.activeTyper = null;
         setBusyUI(false);
       }
     }
@@ -855,6 +1027,7 @@
         state.abortCtrl.abort();
         state.abortCtrl = null;
       }
+      stopActiveTyper();
       clearTimer('answerTimer');
       setBusyUI(false);
       els.input.value = '';
@@ -882,8 +1055,12 @@
     });
     els.form.addEventListener('submit', (e) => {
       e.preventDefault();
-      if (state.isBusy && state.abortCtrl) {
-        state.abortCtrl.abort();
+      if (state.isBusy) {
+        if (state.abortCtrl) state.abortCtrl.abort();
+        stopActiveTyper();
+        clearTimer('answerTimer');
+        setBusyUI(false);
+        setMascotState(els.input.value.trim() ? 'writing-question' : 'idle');
         return;
       }
       sendQuestion(els.input.value);

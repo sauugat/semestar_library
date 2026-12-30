@@ -740,6 +740,32 @@ body.dark-mode .fai-msg.error {
   background: transparent;
 }
 
+@keyframes faiCaretPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.76); }
+}
+
+@keyframes faiMathPop {
+  0% { opacity: 0; transform: translateY(4px) scale(0.97); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.fai-stream-caret {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 4px;
+  vertical-align: -1px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #38bdf8, #6366f1);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+  animation: faiCaretPulse 0.85s ease-in-out infinite;
+}
+
+.fai-msg.assistant.is-streaming {
+  animation: none;
+}
+
 .fai-msg .fai-math-block {
   margin: 6px 0;
   padding: 8px 10px;

@@ -4152,6 +4152,235 @@
     html.plus2-standalone-header:not(.plus2-authenticated) .dash-profile-chip {
       display: none !important;
     }
+
+    /* Show "View Syllabus" buttons only on laptop/desktop screens (1024px+) */
+    @media (max-width: 1023px) {
+      .view-syllabus-pill-btn,
+      .view-syllabus-pill-btn.card-syllabus-btn,
+      .view-syllabus-pill-btn.drawer-syllabus-btn,
+      #dViewSyllabusBtn {
+        display: none !important;
+      }
+    }
+
+    /* Enhanced Mobile Optimization (phones & narrow screens) */
+    @media (max-width: 768px) {
+      html,
+      body.dash {
+        overflow-x: clip;
+      }
+
+      .dash-header {
+        height: 56px;
+        padding: 0 14px;
+        gap: 10px;
+      }
+
+      .lib-wordmark {
+        font-size: 15.5px;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .lib-page-wrap {
+        padding: 12px 12px calc(48px + env(safe-area-inset-bottom, 0px)) !important;
+        max-width: 100%;
+        box-sizing: border-box;
+      }
+
+      .lib-top-bar.dash-hero.cl-animated-hero {
+        margin: 0 0 14px !important;
+        padding: 16px 15px !important;
+        gap: 12px !important;
+        border-radius: 16px !important;
+      }
+
+      .cl-hero-kicker {
+        font-size: 10px;
+        letter-spacing: 0.08em;
+      }
+
+      .lib-page-title.cl-hero-title {
+        font-size: 24px !important;
+        line-height: 1.15 !important;
+      }
+
+      .dash-hero-actions {
+        width: 100% !important;
+        max-width: 100% !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 8px !important;
+      }
+
+      .lib-search-pill {
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+        border: none !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        box-sizing: border-box;
+      }
+
+      .lib-search-pill input {
+        font-size: 16px !important; /* Prevents iOS auto-zoom on focus */
+        width: 100%;
+        min-width: 0;
+        min-height: 44px;
+        padding: 10px 14px 10px 40px !important;
+      }
+
+      .upload-cta-btn {
+        width: 100%;
+        min-height: 42px;
+        justify-content: center;
+      }
+
+      .course-grid-clean {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+
+      .course-card-minimal {
+        padding: 16px 15px;
+        border-radius: 14px;
+        min-height: 104px;
+      }
+
+      .course-name-clean {
+        font-size: 16.5px;
+        line-height: 1.28;
+      }
+
+      .course-card-foot {
+        margin-top: 12px;
+        padding-top: 11px;
+        gap: 8px;
+        flex-wrap: nowrap;
+      }
+
+      .course-card-foot > span {
+        font-size: 12px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .course-card-foot .open-label {
+        font-size: 12.5px;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .drawer-overlay {
+        align-items: flex-end;
+        justify-content: stretch;
+        padding: 0;
+      }
+
+      .drawer-workspace {
+        width: 100% !important;
+        max-width: 100% !important;
+        height: 92dvh !important;
+        border-radius: 20px 20px 0 0 !important;
+        transform: translateY(28px);
+      }
+
+      .drawer-overlay.open .drawer-workspace {
+        transform: translateY(0);
+      }
+
+      .drawer-workspace.reading-file {
+        height: 100dvh !important;
+        border-radius: 0 !important;
+      }
+
+      .drawer-sheet {
+        width: 100% !important;
+        max-width: 100% !important;
+        height: 100% !important;
+        max-height: 100% !important;
+        border-radius: 20px 20px 0 0 !important;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+
+      .drawer-header {
+        padding: 14px 14px 12px;
+        gap: 10px;
+        align-items: flex-start;
+      }
+
+      .drawer-close {
+        flex-shrink: 0;
+      }
+
+      .drawer-header h2,
+      #dCourseTitle {
+        font-size: 18px !important;
+        line-height: 1.25 !important;
+      }
+
+      .drawer-body {
+        padding: 12px 12px calc(24px + env(safe-area-inset-bottom, 0px));
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .clean-unit-row {
+        border-radius: 12px;
+      }
+
+      .clean-unit-head {
+        min-height: 46px;
+        padding: 11px 13px;
+        gap: 8px;
+      }
+
+      .clean-unit-head-title {
+        font-size: 13.5px;
+        line-height: 1.35;
+        word-break: break-word;
+      }
+
+      .clean-unit-body {
+        padding: 8px 12px 12px;
+      }
+
+      .btn-file-action,
+      .chapter-quick-upload-btn {
+        min-height: 36px;
+      }
+
+      .chapter-add-note-row {
+        flex-direction: column;
+        align-items: stretch !important;
+      }
+
+      .chapter-quick-upload-btn {
+        width: 100%;
+        justify-content: center;
+      }
+
+      .preview-header {
+        padding: 10px 12px;
+        gap: 8px;
+      }
+
+      .preview-mobile-back-btn {
+        min-height: 36px;
+        padding: 0 12px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .lib-page-title.cl-hero-title {
+        font-size: 22px !important;
+      }
+
+      .course-card-minimal {
+        padding: 14px;
+      }
+    }
   </style>
   <link rel="stylesheet" href="auth-modal.css?v=25">
   <link rel="stylesheet" href="/theme-overrides.css?v=25">
@@ -4710,7 +4939,11 @@
         const titleEl = document.getElementById('libSectionHeader');
         if (titleEl) titleEl.textContent = '+2 Library';
         const searchInput = document.getElementById('libSearch');
-        if (searchInput) searchInput.placeholder = 'Search Physics, Chemistry, Math chapters or notes…';
+        if (searchInput) {
+          searchInput.placeholder = (window.innerWidth && window.innerWidth <= 480)
+            ? 'Search chapters or notes…'
+            : 'Search Physics, Chemistry, Math chapters or notes…';
+        }
       }
     }
 

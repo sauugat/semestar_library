@@ -469,38 +469,28 @@
     rootEl.id = 'fileAiRoot';
     rootEl.className = 'fai-root';
     rootEl.innerHTML = `
-      <div class="fai-panel" id="fileAiPanel" role="dialog" aria-label="Ask AI about this file">
-        <div class="fai-panel-head">
-          <div class="fai-head-left">
-            <div class="fai-avatar">${buildMascotSvg('fai-hdr', 'ai-mascot-svg')}</div>
-            <div class="fai-head-text">
-              <p class="fai-title">Ask PDF AI</p>
-              <p class="fai-subtitle" id="fileAiDocLabel">Ready to help with this note</p>
-            </div>
-          </div>
-          <div class="fai-head-actions">
-            <button type="button" class="fai-icon-btn" id="fileAiClearBtn" title="Clear chat" aria-label="Clear chat">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
-            </button>
-            <button type="button" class="fai-icon-btn" id="fileAiCloseBtn" title="Minimize" aria-label="Minimize">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </button>
-          </div>
+      <div class="fai-panel" id="fileAiPanel" role="dialog" aria-label="AI chat">
+        <div class="fai-mascot-stage">
+          <button type="button" class="fai-mascot-toggle" id="fileAiMascotBtn" aria-label="Minimize AI chat">
+            ${buildMascotSvg('fai-hdr', 'ai-mascot-svg')}
+          </button>
+          <button type="button" class="fai-mini-close" id="fileAiCloseBtn" aria-label="Close AI chat">
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
         </div>
         <div class="fai-messages" id="fileAiMessages"></div>
         <form class="fai-form" id="fileAiForm">
-          <textarea class="fai-input" id="fileAiInput" rows="1" maxlength="2000" placeholder="Ask about this PDF…"></textarea>
-          <button type="submit" class="fai-send" id="fileAiSendBtn" aria-label="Send question" title="Send">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          <button type="button" class="fai-plus-btn" id="fileAiClearBtn" title="New chat" aria-label="New chat">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+          <textarea class="fai-input" id="fileAiInput" rows="1" maxlength="2000" placeholder="Start new chat" aria-label="Message"></textarea>
+          <button type="submit" class="fai-send" id="fileAiSendBtn" aria-label="Send message">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="6 11 12 5 18 11"/></svg>
           </button>
         </form>
       </div>
-      <button type="button" class="fai-fab" id="fileAiFab" aria-expanded="false" aria-controls="fileAiPanel" title="Ask AI about this PDF">
+      <button type="button" class="fai-fab" id="fileAiFab" aria-expanded="false" aria-controls="fileAiPanel" aria-label="Open AI chat">
         <span class="fai-fab-mascot">${buildMascotSvg('fai-fab')}</span>
-        <span class="fai-fab-label">Ask AI</span>
-        <span class="fai-fab-close-icon">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </span>
       </button>
     `;
     document.body.appendChild(rootEl);
@@ -509,7 +499,7 @@
       root: rootEl,
       fab: rootEl.querySelector('#fileAiFab'),
       panel: rootEl.querySelector('#fileAiPanel'),
-      docLabel: rootEl.querySelector('#fileAiDocLabel'),
+      mascotBtn: rootEl.querySelector('#fileAiMascotBtn'),
       messages: rootEl.querySelector('#fileAiMessages'),
       form: rootEl.querySelector('#fileAiForm'),
       input: rootEl.querySelector('#fileAiInput'),
@@ -532,12 +522,14 @@
     };
 
     function updateSubtitleForState() {
-      const label = STATE_SUBTITLES[state.mascotState];
-      if (label) {
-        els.docLabel.textContent = label;
-      } else {
-        els.docLabel.textContent = state.file ? state.file.title : 'Ready to help with this note';
-      }
+      // Minimalist UI has no visible title/subtitle text; reflect state via aria-label only.
+      const label = STATE_SUBTITLES[state.mascotState] || 'AI chat';
+      els.mascotBtn.setAttribute('aria-label', `${label} — click to minimize`);
+    }
+
+    function syncInputState() {
+      const hasText = els.input.value.trim().length > 0;
+      els.form.classList.toggle('has-text', hasText);
     }
 
     function clearTimer(key) {
@@ -587,28 +579,8 @@
     }
 
     function renderWelcome() {
-      const title = state.file ? (state.file.title || state.file.originalName || 'this PDF') : 'this PDF';
-      els.messages.innerHTML = `
-        <div class="fai-welcome">
-          <div class="fai-welcome-badge">${buildMascotSvg('fai-hero')}</div>
-          <h4>Hi! Ask me anything</h4>
-          <p>I can summarize, explain concepts, or quiz you from <strong>${escapeHtml(title)}</strong>.</p>
-          <div class="fai-chips">
-            <button type="button" class="fai-chip" data-q="Summarize the key points of this PDF clearly.">Summarize</button>
-            <button type="button" class="fai-chip" data-q="List the important formulas or definitions from this PDF.">Key formulas</button>
-            <button type="button" class="fai-chip" data-q="Give me 3 short practice questions with answers from this PDF.">Quiz me</button>
-            <button type="button" class="fai-chip" data-q="Explain the main topic of this PDF in very simple words.">Explain simply</button>
-          </div>
-        </div>
-      `;
-      const heroSvg = els.messages.querySelector('[data-fai-mascot]');
-      if (heroSvg) heroSvg.className.baseVal = `ai-mascot state-${state.mascotState}`;
-      els.messages.querySelectorAll('.fai-chip').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const q = btn.getAttribute('data-q');
-          if (q) sendQuestion(q);
-        });
-      });
+      els.messages.innerHTML = '';
+      els.messages.classList.remove('has-messages');
     }
 
     function renderAssistantMessage(el, markdown) {
@@ -623,8 +595,7 @@
     }
 
     function appendMessage(role, content = '') {
-      const welcome = els.messages.querySelector('.fai-welcome');
-      if (welcome) welcome.remove();
+      els.messages.classList.add('has-messages');
       const el = document.createElement('div');
       el.className = `fai-msg ${role}`;
       if (role === 'user') {
@@ -709,6 +680,7 @@
       state.isBusy = true;
       els.sendBtn.disabled = true;
       els.input.value = '';
+      syncInputState();
       autoGrow();
       clearTimer('answerTimer');
       setMascotState('thinking');
@@ -837,6 +809,7 @@
 
     els.fab.addEventListener('pointerenter', wakeFromSleep);
     els.fab.addEventListener('click', () => setOpen(!state.isOpen));
+    els.mascotBtn.addEventListener('click', () => setOpen(false));
     els.closeBtn.addEventListener('click', () => setOpen(false));
     els.clearBtn.addEventListener('click', () => {
       if (state.abortCtrl) {
@@ -846,6 +819,9 @@
       clearTimer('answerTimer');
       state.isBusy = false;
       els.sendBtn.disabled = false;
+      els.input.value = '';
+      syncInputState();
+      autoGrow();
       state.history = [];
       setMascotState('idle');
       renderWelcome();
@@ -853,6 +829,7 @@
     els.input.addEventListener('focus', wakeFromSleep);
     els.input.addEventListener('input', () => {
       autoGrow();
+      syncInputState();
       if (state.isBusy) return;
       if (els.input.value.trim().length > 0) {
         setMascotState('writing-question');

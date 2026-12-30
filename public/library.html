@@ -4686,6 +4686,16 @@
     if (IS_PLUS2_MODE && typeof document !== 'undefined') {
       document.title = '+2 Library — Physics, Chemistry & Mathematics';
       if (typeof document.querySelector === 'function') {
+        const wordmark = document.querySelector('.lib-wordmark');
+        if (wordmark) {
+          wordmark.setAttribute('href', window.location.pathname || '/plus2.html');
+          if (typeof wordmark.addEventListener === 'function') {
+            wordmark.addEventListener('click', (e) => {
+              e.preventDefault();
+              window.location.reload();
+            });
+          }
+        }
         const headerNav = document.querySelector('.dash-header-nav');
         if (headerNav && typeof headerNav.remove === 'function') {
           headerNav.remove();
@@ -8901,8 +8911,14 @@
         event.preventDefault();
       }
       const academicCtx = window.ACADEMIC_CONTEXT;
+      const isAdminCaller = Boolean(academicCtx && (academicCtx.role === 'admin' || academicCtx.canManageCohorts));
+      const isPlus2Target = IS_PLUS2_MODE || isPlus2Course({ title: subjectTitle, rawSemester });
       if (!academicCtx || !academicCtx.authenticated || academicCtx.isStudent || (!academicCtx.isStaff && academicCtx.role !== 'teacher' && academicCtx.role !== 'admin')) {
-        showToast('Only teachers and administrators are authorized to upload notes', 'error');
+        showToast('Only administrators are authorized to upload notes', 'error');
+        return;
+      }
+      if (isPlus2Target && !isAdminCaller) {
+        showToast('Only admin accounts can upload notes to +2 Library', 'error');
         return;
       }
       const semObj = SEMESTER_LIST.find(s => s.rawSemester.toLowerCase() === String(rawSemester || '').toLowerCase() || s.shortName.toLowerCase() === String(rawSemester || '').toLowerCase());
@@ -8971,7 +8987,10 @@
         }
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || 'Upload failed.');
-        return { uploadedCount: list.length };
+        const returnedFiles = Array.isArray(data.files)
+          ? data.files
+          : (Array.isArray(data.successfulFiles) ? data.successfulFiles : []);
+        return { uploadedCount: returnedFiles.length || list.length, files: returnedFiles };
       };
 
       if (supaClient) {
@@ -9069,14 +9088,265 @@
         }
         const recData = await recRes.json().catch(() => ({}));
         if (!recRes.ok) throw new Error(recData.message || 'Failed to save uploaded note metadata.');
-        return { uploadedCount: uploadedRecords.length };
+        const returnedFiles = Array.isArray(recData.files) ? recData.files : [];
+        return { uploadedCount: returnedFiles.length || uploadedRecords.length, files: returnedFiles };
       }
 
       return await uploadViaStandardEndpoint();
     }
 
+    function normalizeUploadedLibraryFiles(rawFiles, { semester, subject, chapter = '' }) {
+      const ctx = window.ACADEMIC_CONTEXT;
+      const fallbackUploader = (ctx && ctx.name) || 'Admin';
+      const fallbackRole = (ctx && ctx.role) || 'admin';
+      return (Array.isArray(rawFiles) ? rawFiles : []).map(f => {
+        const origName = f.originalName || f.name || f.title || 'file';
+        return {
+          ...f,
+          id: Number(f.id),
+          originalName: origName,
+          title: f.title || origName.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' '),
+          semester: f.semester || semester,
+          subject: f.subject || subject,
+          chapter: (f.chapter !== undefined && f.chapter !== null && String(f.chapter).trim() !== '')
+            ? f.chapter
+            : (chapter || ''),
+          uploaderName: f.uploaderName || fallbackUploader,
+          uploaderRole: f.uploaderRole || fallbackRole,
+          uploadedAt: f.uploadedAt || new Date().toISOString(),
+          canDelete: true
+        };
+      }).filter(f => Number.isFinite(f.id) && f.id > 0);
+    }
+
+    function isSameChapterName(a, b) {
+      return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+    }
+
+    function findTargetUnitRowInDrawer(drawerBody, chapterName) {
+      if (!drawerBody) return null;
+      const rows = Array.from(drawerBody.querySelectorAll('.clean-unit-row'));
+      const clean = String(chapterName || '').trim();
+      const lower = clean.toLowerCase();
+
+      const exact = rows.find(r =>
+        isSameChapterName(r.dataset.unitChapter, clean) ||
+        isSameChapterName(r.dataset.originalChapter, clean)
+      );
+      if (exact) return exact;
+
+      if (lower.includes('lab') || lower.includes('practical')) {
+        const labRow = rows.find(r =>
+          isSameChapterName(r.dataset.originalChapter, 'Lab / Practical Work') ||
+          isSameChapterName(r.dataset.unitChapter, 'Lab / Practical Work')
+        );
+        if (labRow) return labRow;
+      }
+
+      if (!lower || lower === 'general' || lower === 'general notes' || lower === 'complete notes' || lower === 'complete notes / general') {
+        const genRow = rows.find(r =>
+          isSameChapterName(r.dataset.originalChapter, 'Complete Notes / General') ||
+          isSameChapterName(r.dataset.unitChapter, 'Complete Notes / General')
+        );
+        if (genRow) return genRow;
+      }
+
+      return null;
+    }
+
+    function updateChapterMenuFileIds(unitRow, addedIds) {
+      if (!unitRow || !addedIds.length) return;
+      const deleteBtn = unitRow.querySelector('.chapter-dropdown-item.danger[onclick*="deleteEntireChapterPrompt"]');
+      if (!deleteBtn) return;
+      const oc = deleteBtn.getAttribute('onclick') || '';
+      const updated = oc.replace(/\[([^\]]*)\]/, (_, inner) => {
+        const existing = inner.split(',').map(s => s.trim()).filter(Boolean).map(Number).filter(Number.isFinite);
+        const merged = Array.from(new Set([...existing, ...addedIds]));
+        return `[${merged.join(',')}]`;
+      });
+      if (updated !== oc) deleteBtn.setAttribute('onclick', updated);
+    }
+
+    function createDragHandleElement() {
+      const handle = document.createElement('span');
+      handle.className = 'file-drag-handle';
+      handle.title = 'Hold and drag to reorder note';
+      handle.setAttribute('onclick', 'event.stopPropagation();');
+      handle.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
+      return handle;
+    }
+
+    function appendUploadedNotesInPlace(uploadedFiles, { subject, semester, chapter = '' }) {
+      const normalized = normalizeUploadedLibraryFiles(uploadedFiles, { semester, subject, chapter });
+      if (!normalized.length) return 0;
+
+      const added = [];
+      normalized.forEach(fileRec => {
+        if (!ALL_FILES.some(f => Number(f.id) === fileRec.id)) {
+          ALL_FILES.unshift(fileRec);
+          added.push(fileRec);
+        }
+        const statKey = fileRec.chapter || '';
+        const existingStat = FILE_STATS.find(s =>
+          isSameChapterName(s.semester, fileRec.semester) &&
+          isSameChapterName(s.subject, fileRec.subject) &&
+          isSameChapterName(s.chapter, statKey)
+        );
+        if (existingStat) {
+          existingStat.fileCount = Number(existingStat.fileCount || 0) + 1;
+        } else {
+          FILE_STATS.push({
+            semester: fileRec.semester,
+            subject: fileRec.subject,
+            chapter: statKey,
+            fileCount: 1
+          });
+        }
+      });
+
+      // Clear SWR cache silently so future manual reloads fetch fresh data without reloading now
+      if (window.SWR && typeof window.SWR.invalidate === 'function') {
+        window.SWR.invalidate(['/api/library', '/api/files', '/api/posts']);
+      }
+
+      const drawerOpen = Boolean(overlay && overlay.classList.contains('open') && CURRENT_DRAWER_COURSE);
+      const isMatchingDrawer = drawerOpen && isSameChapterName(CURRENT_DRAWER_COURSE.title, subject);
+
+      if (!isMatchingDrawer) {
+        return added.length || normalized.length;
+      }
+
+      normalized.forEach(fileRec => {
+        if (!CURRENT_DRAWER_FILES.some(f => Number(f.id) === fileRec.id)) {
+          CURRENT_DRAWER_FILES.push(fileRec);
+        }
+      });
+
+      const drawerBody = document.getElementById('drawerBody');
+      if (!drawerBody) return normalized.length;
+
+      const canManageThisCourse = Boolean(window.CAN_MANAGE_CURRENT_DRAWER_COURSE || canManageLibrarySubject(CURRENT_DRAWER_COURSE.title, CURRENT_DRAWER_COURSE.code));
+
+      // Group uploaded files by resolved chapter so multi-file appends target the right list cleanly
+      const targetChapterRaw = String(chapter || '').trim();
+      const targetIsLab = targetChapterRaw.toLowerCase().includes('lab') || targetChapterRaw.toLowerCase().includes('practical');
+      const targetIsGeneral = !targetChapterRaw || /^(general|general notes|complete notes|complete notes \/ general)$/i.test(targetChapterRaw);
+      let unitRow = findTargetUnitRowInDrawer(drawerBody, targetChapterRaw);
+
+      if (!unitRow) {
+        // Remove empty-course placeholder if present before inserting the new chapter row
+        if (!drawerBody.querySelector('.clean-unit-row')) {
+          drawerBody.innerHTML = '';
+        }
+        const displayLabel = targetIsLab
+          ? 'Lab / Practical Work'
+          : (targetIsGeneral ? 'Complete Notes / General' : targetChapterRaw);
+        const rowWrap = document.createElement('div');
+        const safeSub = escapeJs(CURRENT_DRAWER_COURSE.title);
+        const safeSem = CURRENT_DRAWER_COURSE.rawSemester;
+        const safeChapJs = escapeJs(displayLabel);
+        const safeChapHtml = escapeHtml(displayLabel);
+        const sylBtn = targetIsLab
+          ? renderViewSyllabusLabBtnHtml(CURRENT_DRAWER_COURSE, displayLabel)
+          : (targetIsGeneral ? '' : renderViewSyllabusChapterBtnHtml(CURRENT_DRAWER_COURSE, null, displayLabel));
+        rowWrap.innerHTML = `
+          <div class="clean-unit-row open" data-unit-chapter="${safeChapHtml}" data-original-chapter="${safeChapHtml}">
+            <div class="clean-unit-head" onclick="this.parentElement.classList.toggle('open')">
+              <span class="clean-unit-head-title">${safeChapHtml}</span>
+              <div class="clean-unit-head-actions">
+                ${sylBtn}
+                ${canManageThisCourse ? renderChapterThreeDotMenuHtml(CURRENT_DRAWER_COURSE.title, CURRENT_DRAWER_COURSE.code, displayLabel, displayLabel, []) : ''}
+              </div>
+            </div>
+            <div class="clean-unit-body" data-chapter-list="${safeChapHtml}">
+              ${canManageThisCourse ? renderChapterSelectionBarHtml(CURRENT_DRAWER_COURSE.title, displayLabel) : ''}
+              ${canManageThisCourse ? `
+                <div class="chapter-add-note-row" style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding-top:6px; margin-top:4px; border-top:1px dashed rgba(0,0,0,0.06);">
+                  <span style="font-size:11px; color:var(--text-subtle);"></span>
+                  <button type="button" onclick="triggerChapterDirectFileUpload('${safeSub}', '${safeSem}', '${safeChapJs}', this, event)" class="btn-file-action btn-file-view chapter-quick-upload-btn" style="font-size:11.5px; padding:4px 10px; cursor:pointer;">+ Add Note to this Chapter</button>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `;
+        unitRow = rowWrap.firstElementChild;
+        if (unitRow) drawerBody.appendChild(unitRow);
+      }
+
+      if (!unitRow) return normalized.length;
+      unitRow.classList.add('open');
+
+      const unitBody = unitRow.querySelector('.clean-unit-body');
+      if (!unitBody) return normalized.length;
+      const chapterKey = unitBody.dataset.chapterList || unitRow.dataset.unitChapter || targetChapterRaw || 'General';
+
+      // Remove "No notes for this chapter/unit yet." empty state message
+      unitBody.querySelectorAll('p').forEach(p => {
+        if (/No notes for this .* yet\./i.test(p.textContent || '')) {
+          const parentDiv = p.parentElement;
+          if (parentDiv && parentDiv !== unitBody && parentDiv.children.length === 1) {
+            parentDiv.remove();
+          } else {
+            p.remove();
+          }
+        }
+      });
+
+      const addNoteFooter = unitBody.querySelector('.chapter-add-note-row');
+      const existingCount = unitBody.querySelectorAll('.clean-file-item').length;
+      const totalAfter = existingCount + normalized.filter(f => !unitBody.querySelector(`.clean-file-item[data-file-id="${f.id}"]`)).length;
+
+      const addedIds = [];
+      normalized.forEach((fileRec, idx) => {
+        if (unitBody.querySelector(`.clean-file-item[data-file-id="${fileRec.id}"]`)) return;
+        const temp = document.createElement('div');
+        temp.innerHTML = renderChapterFileRowHtml(fileRec, canManageThisCourse, existingCount + idx, totalAfter, chapterKey);
+        const newRow = temp.firstElementChild;
+        if (!newRow) return;
+        if (addNoteFooter) {
+          unitBody.insertBefore(newRow, addNoteFooter);
+        } else {
+          unitBody.appendChild(newRow);
+        }
+        addedIds.push(fileRec.id);
+      });
+
+      if (canManageThisCourse && totalAfter > 1) {
+        unitBody.querySelectorAll('.clean-file-item').forEach(rowEl => {
+          rowEl.setAttribute('title', 'Hold and drag to reorder note');
+          const left = rowEl.querySelector('.clean-file-left');
+          if (left && !left.querySelector('.file-drag-handle')) {
+            left.insertBefore(createDragHandleElement(), left.firstChild);
+          }
+        });
+        if (addNoteFooter) {
+          const hint = addNoteFooter.querySelector('span');
+          if (hint) hint.textContent = 'Hold and drag to reorder notes';
+        }
+        initChapterFileReordering(CURRENT_DRAWER_COURSE.title);
+      }
+
+      updateChapterMenuFileIds(unitRow, addedIds);
+      return addedIds.length || normalized.length;
+    }
+
+    async function appendUploadedNotesFallbackFetch({ subject, semester, chapter = '' }) {
+      const plus2Param = isPlus2Course({ title: subject, rawSemester: semester }) ? '&semester=%2B2' : '';
+      const freshFiles = await safeFetchJson(`/api/library/files?subject=${encodeURIComponent(subject)}${plus2Param}`, [], { force: true });
+      const newOnes = (Array.isArray(freshFiles) ? freshFiles : []).filter(f =>
+        !CURRENT_DRAWER_FILES.some(existing => Number(existing.id) === Number(f.id))
+      );
+      if (newOnes.length) {
+        appendUploadedNotesInPlace(newOnes, { subject, semester, chapter });
+      }
+    }
+
     if (chapterQuickFileInput) {
-      chapterQuickFileInput.addEventListener('change', async () => {
+      chapterQuickFileInput.addEventListener('change', async (e) => {
+        if (e) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
         const files = Array.from(chapterQuickFileInput.files || []);
         if (!files.length || !PENDING_CHAPTER_UPLOAD) return;
 
@@ -9107,9 +9377,12 @@
           });
           if (uploadRes && uploadRes.abortedAuth) return;
 
+          if (uploadRes && Array.isArray(uploadRes.files) && uploadRes.files.length > 0) {
+            appendUploadedNotesInPlace(uploadRes.files, { subject, semester, chapter });
+          } else {
+            await appendUploadedNotesFallbackFetch({ subject, semester, chapter });
+          }
           showToast(`${validFiles.length} ${validFiles.length === 1 ? 'file' : 'files'} uploaded`);
-          await refreshLibraryData();
-          await openDrawer(subject, null, null, chapter);
         } catch (err) {
           console.error('Direct chapter upload error:', err);
           showToast(err.message || 'Could not upload file to this chapter', 'error');
@@ -9755,6 +10028,7 @@
         setTimeout(() => {
           let subFound = false;
           for (let opt of modalSubjectSelect.options) {
+            if (!opt.value || opt.value === '__custom__') continue;
             if (opt.value.toLowerCase() === prefillSubject.toLowerCase() || opt.value.toLowerCase().includes(prefillSubject.toLowerCase()) || prefillSubject.toLowerCase().includes(opt.value.toLowerCase())) {
               modalSubjectSelect.value = opt.value;
               modalSubjectSelect.dispatchEvent(new Event('change'));
@@ -9773,6 +10047,7 @@
             setTimeout(() => {
               let chapFound = false;
               for (let opt of modalChapterSelect.options) {
+                if (!opt.value || opt.value === '__custom__') continue;
                 if (opt.value.toLowerCase().includes(prefillChapter.toLowerCase()) || opt.value.toLowerCase() === prefillChapter.toLowerCase()) {
                   modalChapterSelect.value = opt.value;
                   modalChapterSelect.dispatchEvent(new Event('change'));
@@ -9808,6 +10083,7 @@
 
     document.getElementById('directUploadForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      e.stopPropagation();
 
       if (SELECTED_FILES.length === 0) {
         setModalStatus('Please select at least one file to upload.', 'error');
@@ -9822,17 +10098,21 @@
         return;
       }
 
+      const targetSemester = modalSemesterSelect.value;
+      const targetChapter = chap || '';
+      const selectedCount = SELECTED_FILES.length;
+
       directUploadSubmit.disabled = true;
-      submitBtnText.textContent = `Uploading ${SELECTED_FILES.length} file${SELECTED_FILES.length > 1 ? 's' : ''}…`;
+      submitBtnText.textContent = `Uploading ${selectedCount} file${selectedCount > 1 ? 's' : ''}…`;
       clearModalStatus();
 
       try {
         const uploadRes = await uploadLibraryFilesWithFallback({
           files: SELECTED_FILES,
           title: modalTitleInput.value.trim(),
-          semester: modalSemesterSelect.value,
+          semester: targetSemester,
           subject: sub,
-          chapter: chap || '',
+          chapter: targetChapter,
           onProgress: (msg) => {
             submitBtnText.textContent = msg;
           }
@@ -9840,9 +10120,21 @@
         if (uploadRes && uploadRes.abortedAuth) return;
 
         closeDirectUploadModal();
-        const uploadedTotal = uploadRes ? uploadRes.uploadedCount : SELECTED_FILES.length;
+        const uploadedTotal = uploadRes ? uploadRes.uploadedCount : selectedCount;
+        if (uploadRes && Array.isArray(uploadRes.files) && uploadRes.files.length > 0) {
+          appendUploadedNotesInPlace(uploadRes.files, {
+            subject: sub,
+            semester: targetSemester,
+            chapter: targetChapter
+          });
+        } else {
+          await appendUploadedNotesFallbackFetch({
+            subject: sub,
+            semester: targetSemester,
+            chapter: targetChapter
+          });
+        }
         showToast(`${uploadedTotal} ${uploadedTotal === 1 ? 'file' : 'files'} uploaded`);
-        await refreshLibraryData();
       } catch (err) {
         console.error('Direct upload error:', err);
         setModalStatus(err.message || 'Upload error. Please try again.', 'error');

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 
 <head>
   <script src="/theme.js"></script>
@@ -19,10 +19,7 @@
     (function() {
       try {
         var s = localStorage.getItem('theme');
-        var t = s || 'dark';
-        if (!s) {
-          try { localStorage.setItem('theme', 'dark'); } catch (e) {}
-        }
+        var t = (s === 'dark' || s === 'light') ? s : 'light';
         document.documentElement.setAttribute('data-theme', t);
         if (t === 'dark') {
           document.documentElement.classList.add('dark');
@@ -7172,7 +7169,7 @@
         : `openInlineFilePreview(${f.id}, event)`;
 
       return `
-        <div class="clean-file-actions" onclick="event.stopPropagation();">
+        <div class="clean-file-actions">
           ${canModify ? `
             <label class="file-checkbox-label" onclick="event.stopPropagation();" title="Select note">
               <input type="checkbox" class="file-select-checkbox" data-file-id="${f.id}" data-file-title="${escapeHtml(f.title || f.originalName)}" data-file-type="${fileBadge}" onchange="handleFileSelectionChange(this)">
@@ -7287,6 +7284,13 @@
     // IN-PAGE SPLIT VIEWER & DOCUMENT READER CONTROLS
     // =========================================================================
 
+    function isMobileFileViewport() {
+      return typeof window !== 'undefined' && (
+        (typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 900px)').matches) ||
+        window.innerWidth <= 900
+      );
+    }
+
     window.openInlineFilePreview = async function (fileId, event) {
       if (event) {
         event.stopPropagation();
@@ -7300,6 +7304,12 @@
           setTimeout(() => toast.classList.remove('show'), 4000);
         }
         showAuthModal(true);
+        return;
+      }
+
+      // On mobile/narrow screens, open directly in a new tab so PDFs/notes render full-width natively
+      if (isMobileFileViewport()) {
+        openLibraryFileNewTab(fileId, event);
         return;
       }
 
@@ -7525,6 +7535,10 @@
       if (event) {
         event.stopPropagation();
         event.preventDefault();
+      }
+      if (isMobileFileViewport()) {
+        openLibraryFileNewTab(fileId, event);
+        return;
       }
       const courseTitle = subject || (ALL_FILES.find(x => x.id === fileId) || {}).subject || '';
       if (courseTitle) {

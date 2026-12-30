@@ -36,7 +36,7 @@
   function resolveTheme() {
     const stored = getStoredTheme();
     if (stored) return stored;
-    return getSystemPreference();
+    return 'light';
   }
 
   function updateThemeColorMeta(isDark) {
@@ -297,15 +297,10 @@
   // Listen to OS system preference changes (only if user hasn't explicitly set localStorage)
   if (window.matchMedia) {
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    const handleSystemChange = (e) => {
-      // If user hasn't chosen a theme yet, default remains dark
-      const stored = getStoredTheme();
-      if (!stored && !e.matches) {
-        // Keep default dark mode
-        return;
-      }
-      if (!stored) {
-        applyTheme('dark');
+    const handleSystemChange = () => {
+      // If user hasn't chosen a theme yet, default remains light
+      if (!getStoredTheme()) {
+        applyTheme('light');
       }
     };
     if (mediaQuery.addEventListener) {

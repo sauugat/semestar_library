@@ -3,12 +3,12 @@
 <head>
   <script src="/theme.js?v=29"></script>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Document Viewer — Semester Library</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/file-ai-widget.css?v=7">
+  <link rel="stylesheet" href="/css/file-ai-widget.css?v=8">
   <script>
     (function () {
       try {
@@ -172,6 +172,7 @@
       height: 100%;
       overflow: auto;
       position: relative;
+      touch-action: pan-x pan-y;
       -webkit-overflow-scrolling: touch;
       overscroll-behavior: contain;
     }
@@ -306,7 +307,7 @@
   </main>
 
   <script src="/auth.js?v=29"></script>
-  <script src="/js/file-ai-widget.js?v=8"></script>
+  <script src="/js/file-ai-widget.js?v=9"></script>
   <script>
     (function () {
       const params = new URLSearchParams(window.location.search);
@@ -365,14 +366,54 @@
         scroller.scrollLeft = 0;
       });
 
-      body.addEventListener('wheel', (e) => {
+      let pinchDist = 0;
+      let pinchBase = 1;
+
+      // Intercept browser zoom globally so zooming affects ONLY the PDF viewport, never header/mascot
+      window.addEventListener('wheel', (e) => {
         if (e.ctrlKey || e.metaKey) {
           e.preventDefault();
           applyZoom(zoomScale - e.deltaY * 0.008);
         }
       }, { passive: false });
+
+      window.addEventListener('keydown', (e) => {
+        if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || e.target?.isContentEditable) return;
+        if (e.key === '+' || e.key === '=') {
+          e.preventDefault();
+          applyZoom(zoomScale + 0.2);
+        } else if (e.key === '-' || e.key === '_') {
+          e.preventDefault();
+          applyZoom(zoomScale - 0.2);
+        } else if (e.key === '0') {
+          e.preventDefault();
+          applyZoom(1);
+          scroller.scrollTop = 0;
+          scroller.scrollLeft = 0;
+        }
+      });
+
       body.addEventListener('gesturestart', (e) => { e.preventDefault(); gestureBase = zoomScale; }, { passive: false });
       body.addEventListener('gesturechange', (e) => { e.preventDefault(); applyZoom(gestureBase * (e.scale || 1)); }, { passive: false });
+      body.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          pinchDist = Math.hypot(dx, dy);
+          pinchBase = zoomScale;
+        }
+      }, { passive: true });
+      body.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2 && pinchDist > 0) {
+          e.preventDefault();
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          applyZoom(pinchBase * (Math.hypot(dx, dy) / pinchDist));
+        }
+      }, { passive: false });
+      body.addEventListener('touchend', () => { pinchDist = 0; }, { passive: true });
 
       if (window.visualViewport) {
         window.visualViewport.addEventListener('resize', syncHeaderToVV);

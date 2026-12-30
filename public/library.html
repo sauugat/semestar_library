@@ -47,9 +47,9 @@
   <link rel="stylesheet" href="style.v4.css?v=25">
   <link rel="stylesheet" href="chatbot.css?v=25">
   <link rel="stylesheet" href="auth-modal.css?v=25">
-  <link rel="stylesheet" href="/css/file-ai-widget.css?v=7">
+  <link rel="stylesheet" href="/css/file-ai-widget.css?v=8">
   <script src="auth-modal.js?v=27" defer></script>
-  <script src="/js/file-ai-widget.js?v=8" defer></script>
+  <script src="/js/file-ai-widget.js?v=9" defer></script>
   <script src="syllabus-helper.js?v=28"></script>
   <script src="/academic-context.js"></script>
   <style>
@@ -790,6 +790,7 @@
       height: 100%;
       overflow: auto;
       position: relative;
+      touch-action: pan-x pan-y;
       -webkit-overflow-scrolling: touch;
       overscroll-behavior: contain;
       background: #0f172a;
@@ -8142,20 +8143,58 @@
       }
     }
 
+    let SAVED_VIEWPORT_CONTENT = null;
+    let PREVIEW_PINCH_DIST = 0;
+    let PREVIEW_PINCH_BASE = 1;
+
+    function setReaderViewportLock(locked) {
+      const meta = document.querySelector('meta[name="viewport"]');
+      if (!meta) return;
+      if (locked) {
+        if (SAVED_VIEWPORT_CONTENT === null) {
+          SAVED_VIEWPORT_CONTENT = meta.getAttribute('content') || 'width=device-width, initial-scale=1.0, viewport-fit=cover';
+        }
+        meta.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');
+      } else if (SAVED_VIEWPORT_CONTENT !== null) {
+        meta.setAttribute('content', SAVED_VIEWPORT_CONTENT);
+        SAVED_VIEWPORT_CONTENT = null;
+      }
+    }
+
     function initPreviewZoomAndHeaderPin() {
+      setReaderViewportLock(true);
       if (PREVIEW_ZOOM_BOUND) return;
       PREVIEW_ZOOM_BOUND = true;
+
+      // Intercept page zoom at window level while reader is open so PDF zooms instead of the page
+      window.addEventListener('wheel', (e) => {
+        if (!document.body.classList.contains('reader-active')) return;
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          const step = -e.deltaY * 0.008;
+          applyPreviewZoom(PDF_ZOOM_SCALE + step);
+        }
+      }, { passive: false });
+
+      window.addEventListener('keydown', (e) => {
+        if (!document.body.classList.contains('reader-active')) return;
+        if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || e.target?.isContentEditable) return;
+        if (e.key === '+' || e.key === '=') {
+          e.preventDefault();
+          applyPreviewZoom(PDF_ZOOM_SCALE + 0.2);
+        } else if (e.key === '-' || e.key === '_') {
+          e.preventDefault();
+          applyPreviewZoom(PDF_ZOOM_SCALE - 0.2);
+        } else if (e.key === '0') {
+          e.preventDefault();
+          resetPreviewZoom();
+        }
+      });
+
       const body = document.getElementById('previewBody');
       if (body) {
-        body.addEventListener('wheel', (e) => {
-          if (!document.body.classList.contains('reader-active')) return;
-          if (e.ctrlKey || e.metaKey) {
-            e.preventDefault();
-            const step = -e.deltaY * 0.008;
-            applyPreviewZoom(PDF_ZOOM_SCALE + step);
-          }
-        }, { passive: false });
-
         body.addEventListener('gesturestart', (e) => {
           if (!document.body.classList.contains('reader-active')) return;
           e.preventDefault();
@@ -8167,6 +8206,31 @@
           e.preventDefault();
           applyPreviewZoom(PREVIEW_GESTURE_BASE * (e.scale || 1));
         }, { passive: false });
+
+        body.addEventListener('touchstart', (e) => {
+          if (!document.body.classList.contains('reader-active')) return;
+          if (e.touches.length === 2) {
+            const dx = e.touches[0].clientX - e.touches[1].clientX;
+            const dy = e.touches[0].clientY - e.touches[1].clientY;
+            PREVIEW_PINCH_DIST = Math.hypot(dx, dy);
+            PREVIEW_PINCH_BASE = PDF_ZOOM_SCALE;
+          }
+        }, { passive: true });
+
+        body.addEventListener('touchmove', (e) => {
+          if (!document.body.classList.contains('reader-active')) return;
+          if (e.touches.length === 2 && PREVIEW_PINCH_DIST > 0) {
+            e.preventDefault();
+            const dx = e.touches[0].clientX - e.touches[1].clientX;
+            const dy = e.touches[0].clientY - e.touches[1].clientY;
+            const dist = Math.hypot(dx, dy);
+            applyPreviewZoom(PREVIEW_PINCH_BASE * (dist / PREVIEW_PINCH_DIST));
+          }
+        }, { passive: false });
+
+        body.addEventListener('touchend', () => {
+          if (PREVIEW_PINCH_DIST > 0) PREVIEW_PINCH_DIST = 0;
+        }, { passive: true });
       }
 
       if (window.visualViewport) {
@@ -8184,6 +8248,7 @@
       const workspace = document.getElementById('drawerWorkspace');
       if (workspace) workspace.classList.remove('fullscreen-preview', 'reading-file');
       document.body.classList.remove('reader-active', 'reader-fullscreen');
+      setReaderViewportLock(false);
       if (window.FileAiWidget && typeof window.FileAiWidget.setVisible === 'function') {
         window.FileAiWidget.setVisible(false);
       }

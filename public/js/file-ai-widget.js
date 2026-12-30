@@ -304,7 +304,7 @@
           trust: false
         });
         return displayMode ? `<div class="fai-math-block">${html}</div>` : `<span class="fai-math-inline">${html}</span>`;
-      } catch (_) {}
+      } catch (_) { }
     }
     const raw = displayMode ? `$$${trimmed}$$` : `$${trimmed}$`;
     return displayMode
@@ -518,6 +518,32 @@
       closeBtn: rootEl.querySelector('#fileAiCloseBtn')
     };
 
+    const POS_KEY = 'fai_pos_v1';
+
+    function loadSavedPos() {
+      const mobile = window.innerWidth <= 640;
+      const fallback = { right: mobile ? 12 : 18, bottom: mobile ? 14 : 18 };
+      try {
+        const raw = localStorage.getItem(POS_KEY);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.right === 'number' && Number.isFinite(parsed.right) &&
+            typeof parsed.bottom === 'number' && Number.isFinite(parsed.bottom)) {
+          return { right: Math.max(8, parsed.right), bottom: Math.max(8, parsed.bottom) };
+        }
+      } catch (_) {}
+      return fallback;
+    }
+
+    function savePos(pos) {
+      try {
+        localStorage.setItem(POS_KEY, JSON.stringify({
+          right: Math.round(pos.right),
+          bottom: Math.round(pos.bottom)
+        }));
+      } catch (_) {}
+    }
+
     const state = {
       file: null,
       authToken: null,
@@ -529,8 +555,124 @@
       mascotState: 'idle',
       revertTimer: null,
       sleepTimer: null,
-      answerTimer: null
+      answerTimer: null,
+      pos: loadSavedPos()
     };
+
+    function getViewportBox() {
+      const vv = window.visualViewport;
+      if (vv && vv.width > 0 && vv.height > 0) {
+        return {
+          left: vv.offsetLeft || 0,
+          top: vv.offsetTop || 0,
+          width: vv.width,
+          height: vv.height,
+          scale: Math.max(0.5, vv.scale || 1)
+        };
+      }
+      return { left: 0, top: 0, width: window.innerWidth || 1280, height: window.innerHeight || 800, scale: 1 };
+    }
+
+    /* Pin widget at constant 1x visual size inside visualViewport regardless of page zoom */
+    function syncPosition() {
+      const vb = getViewportBox();
+      const s = vb.scale;
+      const visW = vb.width * s;
+      const visH = vb.height * s;
+      const elW = els.root.offsetWidth || (state.isOpen ? Math.min(360, visW - 24) : (visW <= 640 ? 100 : 128));
+      const elH = els.root.offsetHeight || (state.isOpen ? 220 : (visW <= 640 ? 100 : 128));
+      const pad = 8;
+
+      const maxRight = Math.max(pad, visW - elW - pad);
+      const maxBottom = Math.max(pad, visH - elH - pad);
+      const rightPx = Math.max(pad, Math.min(maxRight, state.pos.right));
+      const bottomPx = Math.max(pad, Math.min(maxBottom, state.pos.bottom));
+
+      const layoutX = vb.left + (visW - rightPx - elW) / s;
+      const layoutY = vb.top + (visH - bottomPx - elH) / s;
+
+      els.root.style.transform = `translate3d(${layoutX}px, ${layoutY}px, 0) scale(${1 / s})`;
+    }
+
+    function makeDraggable(handleEl, onTap) {
+      let pointerId = null;
+      let startX = 0;
+      let startY = 0;
+      let startRight = 0;
+      let startBottom = 0;
+      let moved = false;
+      let suppressClick = false;
+
+      function onMove(e) {
+        if (pointerId === null || e.pointerId !== pointerId) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        if (!moved && Math.hypot(dx, dy) > 6) {
+          moved = true;
+          els.root.classList.add('is-dragging');
+        }
+        if (!moved) return;
+        const vb = getViewportBox();
+        const s = vb.scale;
+        const elW = els.root.offsetWidth || 128;
+        const elH = els.root.offsetHeight || 128;
+        const visW = vb.width * s;
+        const visH = vb.height * s;
+        state.pos.right = Math.max(8, Math.min(Math.max(8, visW - elW - 8), startRight - dx * s));
+        state.pos.bottom = Math.max(8, Math.min(Math.max(8, visH - elH - 8), startBottom - dy * s));
+        syncPosition();
+      }
+
+      function endDrag(e) {
+        if (pointerId === null || (e && e.pointerId !== pointerId)) return;
+        window.removeEventListener('pointermove', onMove, true);
+        window.removeEventListener('pointerup', endDrag, true);
+        window.removeEventListener('pointercancel', endDrag, true);
+        document.body.classList.remove('fai-is-dragging');
+        try { handleEl.releasePointerCapture(pointerId); } catch (_) {}
+        const wasMoved = moved;
+        pointerId = null;
+        moved = false;
+        els.root.classList.remove('is-dragging');
+        if (wasMoved) {
+          suppressClick = true;
+          savePos(state.pos);
+          setTimeout(() => { suppressClick = false; }, 120);
+        }
+      }
+
+      handleEl.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+        if (e.pointerType === 'mouse') e.preventDefault();
+        touchWidgetActivity();
+        pointerId = e.pointerId;
+        startX = e.clientX;
+        startY = e.clientY;
+        const vb = getViewportBox();
+        const s = vb.scale;
+        const elW = els.root.offsetWidth || 128;
+        const elH = els.root.offsetHeight || 128;
+        const visW = vb.width * s;
+        const visH = vb.height * s;
+        startRight = Math.max(8, Math.min(Math.max(8, visW - elW - 8), state.pos.right));
+        startBottom = Math.max(8, Math.min(Math.max(8, visH - elH - 8), state.pos.bottom));
+        moved = false;
+        document.body.classList.add('fai-is-dragging');
+        window.addEventListener('pointermove', onMove, true);
+        window.addEventListener('pointerup', endDrag, true);
+        window.addEventListener('pointercancel', endDrag, true);
+        try { handleEl.setPointerCapture(pointerId); } catch (_) {}
+      });
+
+      handleEl.addEventListener('click', (e) => {
+        if (suppressClick) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        onTap();
+      });
+    }
 
     function updateSubtitleForState() {
       // Minimalist UI has no visible title/subtitle text; reflect state via aria-label only.
@@ -601,6 +743,7 @@
       els.messages.classList.remove('has-messages');
       els.bubbleShell.classList.remove('has-messages');
       els.panel.classList.remove('has-messages');
+      requestAnimationFrame(syncPosition);
     }
 
     function renderAssistantMessage(el, markdown, { showCaret = false } = {}) {
@@ -621,58 +764,37 @@
     }
 
     function nextTypeStep(target, cursor, allowPartialMath) {
-      if (cursor >= target.length) return { end: cursor, delay: 40 };
-      const wsMatch = target.slice(cursor).match(/^\s*/);
-      const contentStart = cursor + (wsMatch ? wsMatch[0].length : 0);
-      const rest = target.slice(contentStart);
-
-      if (!rest.length) return { end: target.length, delay: 30 };
-
-      // 1. ALWAYS keep complete LaTeX expressions atomic so raw "\frac" or "$\tan" never flashes mid-typing
-      if (rest.startsWith('$$')) {
-        const close = target.indexOf('$$', contentStart + 2);
-        if (close !== -1) return { end: close + 2, delay: 180 };
-        if (!allowPartialMath) return { end: cursor, delay: 40 };
-      } else if (rest.startsWith('\\[')) {
-        const close = target.indexOf('\\]', contentStart + 2);
-        if (close !== -1) return { end: close + 2, delay: 180 };
-        if (!allowPartialMath) return { end: cursor, delay: 40 };
-      } else if (rest.startsWith('\\(')) {
-        const close = target.indexOf('\\)', contentStart + 2);
-        if (close !== -1) return { end: close + 2, delay: 95 };
-        if (!allowPartialMath) return { end: cursor, delay: 40 };
-      } else if (rest.startsWith('$') && rest.length > 1 && !/\s/.test(rest[1])) {
-        const close = target.indexOf('$', contentStart + 1);
-        const nl = target.indexOf('\n', contentStart + 1);
-        if (close !== -1 && (nl === -1 || close < nl)) return { end: close + 1, delay: 95 };
-        if (!allowPartialMath && nl === -1) return { end: cursor, delay: 40 };
+      if (cursor >= target.length) return cursor;
+      const rest = target.slice(cursor);
+      if (!allowPartialMath) {
+        if (rest.startsWith('$$')) {
+          const close = target.indexOf('$$', cursor + 2);
+          return close !== -1 ? close + 2 : cursor;
+        }
+        if (rest.startsWith('\\[')) {
+          const close = target.indexOf('\\]', cursor + 2);
+          return close !== -1 ? close + 2 : cursor;
+        }
+        if (rest.startsWith('\\(')) {
+          const close = target.indexOf('\\)', cursor + 2);
+          return close !== -1 ? close + 2 : cursor;
+        }
+        if (rest.startsWith('$') && rest.length > 1 && !/\s/.test(rest[1])) {
+          const close = target.indexOf('$', cursor + 1);
+          const nl = target.indexOf('\n', cursor + 1);
+          if (close !== -1 && (nl === -1 || close < nl)) return close + 1;
+          if (nl === -1) return cursor;
+        }
       }
-
-      // 2. Step cleanly word-by-word (ChatGPT-style rhythm) without splitting mid-math
       const remaining = target.length - cursor;
-      const wordsPerTick = remaining > 400 ? 3 : remaining > 180 ? 2 : 1;
-      let end = cursor;
-      for (let w = 0; w < wordsPerTick && end < target.length; w++) {
-        const seg = target.slice(end);
-        const ws = (seg.match(/^\s*/) || [''])[0];
-        const afterWs = end + ws.length;
-        if (afterWs >= target.length) { end = target.length; break; }
-        const wordMatch = target.slice(afterWs).match(/^\S+/);
-        if (!wordMatch) { end = target.length; break; }
-        const token = wordMatch[0];
-        if (w > 0 && (token.startsWith('$') || token.startsWith('\\(') || token.startsWith('\\['))) {
-          break;
-        }
-        const mathIdx = token.search(/(?<!\\)\$|\\\(|\\\[/);
-        if (mathIdx > 0) {
-          end = afterWs + mathIdx;
-          break;
-        }
-        end = afterWs + token.length;
-        if (mathIdx === 0) break;
+      const maxStep = remaining > 220 ? 6 : remaining > 90 ? 4 : remaining > 35 ? 2 : 1;
+      let end = Math.min(target.length, cursor + maxStep);
+      if (!allowPartialMath && end > cursor + 1) {
+        const ahead = target.slice(cursor + 1, end);
+        const mathPos = ahead.search(/\$|\\\(|\\\[/);
+        if (mathPos !== -1) end = cursor + 1 + mathPos;
       }
-      const delay = remaining > 400 ? 36 : remaining > 180 ? 52 : 68;
-      return { end: Math.max(end, cursor + 1), delay };
+      return end;
     }
 
     function createStreamTyper(el) {
@@ -704,7 +826,7 @@
           }
           return;
         }
-        const { end: next, delay } = nextTypeStep(targetText, cursor, sourceDone);
+        const next = nextTypeStep(targetText, cursor, sourceDone);
         if (next > cursor) {
           cursor = next;
           renderAssistantMessage(el, targetText.slice(0, cursor), { showCaret: true });
@@ -717,6 +839,8 @@
           if (sourceDone) complete();
           return;
         }
+        const remaining = targetText.length - cursor;
+        const delay = remaining > 160 ? 18 : remaining > 50 ? 24 : 32;
         timer = setTimeout(tick, delay);
       }
 
@@ -783,6 +907,7 @@
       }
       els.messages.appendChild(el);
       els.messages.scrollTop = els.messages.scrollHeight;
+      requestAnimationFrame(syncPosition);
       return el;
     }
 
@@ -790,14 +915,17 @@
       state.isOpen = Boolean(open);
       els.root.classList.toggle('is-open', state.isOpen);
       els.fab.setAttribute('aria-expanded', state.isOpen ? 'true' : 'false');
+      syncPosition();
+      requestAnimationFrame(syncPosition);
       if (state.isOpen) {
         wakeFromSleep();
         ensureKatexLoaded().then((loaded) => {
           if (loaded) rerenderAssistantMessages();
         });
         setTimeout(() => {
-          try { els.input.focus(); } catch (_) {}
-        }, 220);
+          syncPosition();
+          try { els.input.focus(); } catch (_) { }
+        }, 120);
       } else if (!state.isBusy) {
         scheduleSleep();
       }
@@ -807,6 +935,8 @@
       const show = Boolean(visible && state.file && state.file.id);
       els.root.classList.toggle('is-visible', show);
       if (show) {
+        syncPosition();
+        requestAnimationFrame(syncPosition);
         touchWidgetActivity();
       } else {
         clearTimer('sleepTimer');
@@ -1019,9 +1149,20 @@
     });
     els.messages.addEventListener('scroll', touchWidgetActivity, { passive: true });
 
-    els.fab.addEventListener('click', () => setOpen(!state.isOpen));
-    els.mascotBtn.addEventListener('click', () => setOpen(false));
+    makeDraggable(els.fab, () => setOpen(!state.isOpen));
+    makeDraggable(els.mascotBtn, () => setOpen(false));
     els.closeBtn.addEventListener('click', () => setOpen(false));
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => syncPosition());
+      ro.observe(els.root);
+    }
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncPosition);
+      window.visualViewport.addEventListener('scroll', syncPosition);
+    }
+    window.addEventListener('resize', syncPosition);
+    syncPosition();
     els.clearBtn.addEventListener('click', () => {
       if (state.abortCtrl) {
         state.abortCtrl.abort();
@@ -1074,6 +1215,13 @@
       setVisible,
       setOpen,
       setMascotState,
+      syncPosition,
+      resetPosition: () => {
+        const mobile = window.innerWidth <= 640;
+        state.pos = { right: mobile ? 12 : 18, bottom: mobile ? 14 : 18 };
+        savePos(state.pos);
+        syncPosition();
+      },
       getMascotState: () => state.mascotState,
       isOpen: () => state.isOpen,
       isVisible: () => els.root.classList.contains('is-visible')
@@ -1094,6 +1242,8 @@
     setVisible: (v) => { const w = getInstance(); if (w) w.setVisible(v); },
     setOpen: (o) => { const w = getInstance(); if (w) w.setOpen(o); },
     setMascotState: (s, opts) => { const w = getInstance(); if (w) w.setMascotState(s, opts); },
+    syncPosition: () => { const w = getInstance(); if (w) w.syncPosition(); },
+    resetPosition: () => { const w = getInstance(); if (w) w.resetPosition(); },
     getMascotState: () => { const w = getInstance(); return w ? w.getMascotState() : 'idle'; },
     isOpen: () => { const w = getInstance(); return w ? w.isOpen() : false; }
   };

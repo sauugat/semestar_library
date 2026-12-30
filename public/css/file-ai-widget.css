@@ -93,21 +93,21 @@ body.dark-mode {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 74px;
-  height: 74px;
+  width: 110px;
+  height: 110px;
   padding: 0;
   border: none;
   border-radius: 50%;
   background: transparent;
   box-shadow: none;
   cursor: pointer;
-  filter: drop-shadow(0 8px 18px rgba(2, 132, 199, 0.28)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.24));
+  filter: drop-shadow(0 12px 24px rgba(2, 132, 199, 0.28)) drop-shadow(0 5px 12px rgba(0, 0, 0, 0.24));
   transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease, visibility 0.2s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
 .fai-fab:hover {
-  transform: translateY(-4px) scale(1.07);
+  transform: translateY(-4px) scale(1.06);
 }
 
 .fai-fab:active {
@@ -123,8 +123,8 @@ body.dark-mode {
 
 /* Cute 8-State Animated SVG AI Mascot */
 .fai-fab-mascot {
-  width: 74px;
-  height: 74px;
+  width: 110px;
+  height: 110px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -482,61 +482,85 @@ body.dark-mode {
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 4px;
+  margin-bottom: -2px;
   z-index: 2;
   pointer-events: none;
 }
 
 .fai-mascot-toggle {
-  width: 94px;
-  height: 94px;
+  width: 140px;
+  height: 140px;
   padding: 0;
   border: none;
   background: transparent;
   cursor: pointer;
   pointer-events: auto;
   overflow: visible;
-  filter: drop-shadow(0 8px 18px rgba(2, 132, 199, 0.24)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.2));
+  filter: drop-shadow(0 12px 24px rgba(2, 132, 199, 0.26)) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.2));
   transition: transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1);
   -webkit-tap-highlight-color: transparent;
 }
 
 .fai-mascot-toggle:hover {
-  transform: translateY(-2px) scale(1.05);
+  transform: translateY(-3px) scale(1.04);
 }
 
-.fai-mini-close {
+.fai-stage-tools {
   position: absolute;
-  top: 4px;
+  top: 10px;
   right: 2px;
-  width: 24px;
-  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.fai-mini-btn {
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   border: 1px solid rgba(15, 23, 42, 0.12);
-  background: rgba(255, 255, 255, 0.82);
+  background: rgba(255, 255, 255, 0.86);
   color: #18181b;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  pointer-events: auto;
-  opacity: 0.72;
-  transition: opacity 0.18s ease, transform 0.18s ease, background 0.18s ease;
+  opacity: 0.78;
+  transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.18s ease;
 }
 
-[data-theme="dark"] .fai-mini-close,
-html.dark .fai-mini-close,
-body.dark-mode .fai-mini-close {
+[data-theme="dark"] .fai-mini-btn,
+html.dark .fai-mini-btn,
+body.dark-mode .fai-mini-btn {
   border-color: rgba(255, 255, 255, 0.16);
-  background: rgba(34, 34, 39, 0.78);
+  background: rgba(28, 32, 42, 0.82);
   color: #e4e4e7;
 }
 
-.fai-mini-close:hover {
+.fai-mini-btn:hover {
   opacity: 1;
-  transform: scale(1.08);
+  transform: scale(1.1);
+}
+
+.fai-mini-reset {
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.75);
+}
+
+.fai-panel.has-messages .fai-mini-reset {
+  opacity: 0.78;
+  pointer-events: auto;
+  transform: scale(1);
+}
+
+.fai-panel.has-messages .fai-mini-reset:hover {
+  opacity: 1;
+  transform: scale(1.1) rotate(-25deg);
 }
 
 @keyframes faiBubblePop {
@@ -775,135 +799,226 @@ body.dark-mode .fai-msg.error {
 .fai-typing span:nth-child(2) { animation-delay: 0.15s; }
 .fai-typing span:nth-child(3) { animation-delay: 0.3s; }
 
-/* Sleek Glassy Pill Composer Bar (+ | Start new chat | ↑) */
-.fai-form {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.88);
-  border: 1px solid rgba(15, 23, 42, 0.12);
-  box-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.65);
-  backdrop-filter: blur(22px) saturate(145%);
-  -webkit-backdrop-filter: blur(22px) saturate(145%);
-  flex-shrink: 0;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+/* Advanced Frosted-Glass Capsule Composer Bar (no +, immune to global textarea CSS) */
+@keyframes faiGlowShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
 }
 
-[data-theme="dark"] .fai-form,
-html.dark .fai-form,
-body.dark-mode .fai-form {
-  background: rgba(48, 48, 54, 0.72);
-  border-color: rgba(255, 255, 255, 0.16);
-  box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+#fileAiRoot #fileAiForm.fai-form {
+  position: relative !important;
+  display: flex !important;
+  align-items: flex-end !important;
+  gap: 10px !important;
+  min-height: 54px !important;
+  padding: 6px 6px 6px 20px !important;
+  margin: 0 !important;
+  border-radius: 28px !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(245, 249, 255, 0.88)) !important;
+  border: 1px solid rgba(148, 163, 184, 0.34) !important;
+  box-shadow: 0 18px 42px -12px rgba(15, 23, 42, 0.22),
+              0 4px 14px -4px rgba(2, 132, 199, 0.12),
+              inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+  backdrop-filter: blur(28px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
+  flex-shrink: 0 !important;
+  isolation: isolate;
+  transition: border-color 0.24s ease, box-shadow 0.28s ease, transform 0.22s ease !important;
 }
 
-.fai-form:focus-within {
-  border-color: rgba(56, 189, 248, 0.55);
-  box-shadow: 0 16px 38px -10px rgba(0, 0, 0, 0.28), 0 0 0 3px rgba(56, 189, 248, 0.14);
+/* Soft luminous sky-to-indigo aura ring on focus / active streaming */
+#fileAiRoot #fileAiForm.fai-form::before {
+  content: '';
+  position: absolute;
+  inset: -1.5px;
+  border-radius: 29.5px;
+  padding: 1.5px;
+  background: linear-gradient(120deg, #38bdf8, #818cf8, #0ea5e9, #38bdf8);
+  background-size: 240% 240%;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.26s ease;
+  z-index: -1;
 }
 
-.fai-plus-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: 1px solid rgba(15, 23, 42, 0.1);
-  background: rgba(15, 23, 42, 0.06);
-  color: #18181b;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.18s ease;
+#fileAiRoot #fileAiForm.fai-form:focus-within::before,
+#fileAiRoot #fileAiForm.fai-form.is-busy::before {
+  opacity: 0.95;
+  animation: faiGlowShift 3.6s ease infinite;
 }
 
-[data-theme="dark"] .fai-plus-btn,
-html.dark .fai-plus-btn,
-body.dark-mode .fai-plus-btn {
-  border-color: rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.11);
-  color: #f4f4f5;
+#fileAiRoot #fileAiForm.fai-form:focus-within {
+  box-shadow: 0 20px 46px -12px rgba(2, 132, 199, 0.28),
+              0 0 0 4px rgba(56, 189, 248, 0.14),
+              inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
 }
 
-.fai-plus-btn:hover {
-  transform: scale(1.06) rotate(90deg);
-  background: rgba(15, 23, 42, 0.12);
+[data-theme="dark"] #fileAiRoot #fileAiForm.fai-form,
+html.dark #fileAiRoot #fileAiForm.fai-form,
+body.dark-mode #fileAiRoot #fileAiForm.fai-form {
+  background: linear-gradient(180deg, rgba(28, 33, 44, 0.88), rgba(18, 22, 31, 0.84)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.68),
+              0 6px 20px -6px rgba(2, 132, 199, 0.16),
+              inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
 }
 
-[data-theme="dark"] .fai-plus-btn:hover,
-html.dark .fai-plus-btn:hover,
-body.dark-mode .fai-plus-btn:hover {
-  background: rgba(255, 255, 255, 0.18);
+[data-theme="dark"] #fileAiRoot #fileAiForm.fai-form:focus-within,
+html.dark #fileAiRoot #fileAiForm.fai-form:focus-within,
+body.dark-mode #fileAiRoot #fileAiForm.fai-form:focus-within {
+  box-shadow: 0 24px 52px -12px rgba(0, 0, 0, 0.72),
+              0 0 0 4px rgba(56, 189, 248, 0.16),
+              inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
 }
 
-.fai-input {
-  flex: 1;
-  min-width: 0;
-  max-height: 92px;
-  min-height: 24px;
-  padding: 6px 2px;
-  border: none;
-  background: transparent;
-  color: var(--fai-text);
-  font-family: inherit;
-  font-size: 13.5px;
-  line-height: 1.4;
-  resize: none;
-  outline: none;
-  box-sizing: border-box;
+/* Override all global textarea styles from style.v4.css / theme-overrides.css */
+#fileAiRoot #fileAiForm #fileAiInput,
+#fileAiRoot #fileAiForm #fileAiInput:hover,
+#fileAiRoot #fileAiForm #fileAiInput:focus {
+  flex: 1 1 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  min-height: 42px !important;
+  max-height: 112px !important;
+  height: 42px;
+  margin: 0 !important;
+  padding: 10px 0 !important;
+  border: none !important;
+  border-width: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  resize: none !important;
+  overflow-y: hidden;
+  scrollbar-width: none !important;
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-size: 14px !important;
+  font-weight: 450 !important;
+  line-height: 22px !important;
+  letter-spacing: -0.005em !important;
+  color: #0f172a !important;
+  caret-color: #0284c7 !important;
+  box-sizing: border-box !important;
+  align-self: center !important;
 }
 
-.fai-input::placeholder {
-  color: #71717a;
+[data-theme="dark"] #fileAiRoot #fileAiForm #fileAiInput,
+[data-theme="dark"] #fileAiRoot #fileAiForm #fileAiInput:hover,
+[data-theme="dark"] #fileAiRoot #fileAiForm #fileAiInput:focus,
+html.dark #fileAiRoot #fileAiForm #fileAiInput,
+html.dark #fileAiRoot #fileAiForm #fileAiInput:hover,
+html.dark #fileAiRoot #fileAiForm #fileAiInput:focus,
+body.dark-mode #fileAiRoot #fileAiForm #fileAiInput,
+body.dark-mode #fileAiRoot #fileAiForm #fileAiInput:hover,
+body.dark-mode #fileAiRoot #fileAiForm #fileAiInput:focus {
+  color: #f8fafc !important;
+  caret-color: #38bdf8 !important;
 }
 
-[data-theme="dark"] .fai-input::placeholder,
-html.dark .fai-input::placeholder,
-body.dark-mode .fai-input::placeholder {
-  color: rgba(228, 228, 231, 0.56);
+#fileAiRoot #fileAiForm #fileAiInput::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
-.fai-send {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: none;
-  background: rgba(120, 74, 96, 0.36);
-  color: rgba(255, 255, 255, 0.78);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s ease, color 0.2s ease, opacity 0.16s ease;
+#fileAiRoot #fileAiForm #fileAiInput::placeholder {
+  color: #64748b !important;
+  opacity: 0.9 !important;
+  transition: opacity 0.2s ease !important;
 }
 
-[data-theme="dark"] .fai-send,
-html.dark .fai-send,
-body.dark-mode .fai-send {
-  background: rgba(122, 74, 94, 0.56);
-  color: rgba(255, 255, 255, 0.72);
+[data-theme="dark"] #fileAiRoot #fileAiForm #fileAiInput::placeholder,
+html.dark #fileAiRoot #fileAiForm #fileAiInput::placeholder,
+body.dark-mode #fileAiRoot #fileAiForm #fileAiInput::placeholder {
+  color: rgba(203, 213, 225, 0.56) !important;
 }
 
-.fai-form.has-text .fai-send:not(:disabled) {
-  background: linear-gradient(135deg, #38bdf8, #0284c7);
-  color: #ffffff;
-  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.38);
+#fileAiRoot #fileAiForm #fileAiInput:focus::placeholder {
+  opacity: 0.5 !important;
 }
 
-.fai-send:hover:not(:disabled) {
-  transform: scale(1.08);
+/* Glossy Tactile Send / Stop Button */
+#fileAiRoot #fileAiForm #fileAiSendBtn {
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  min-height: 40px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 50% !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  background: rgba(15, 23, 42, 0.07) !important;
+  color: #64748b !important;
+  box-shadow: none !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+  align-self: flex-end !important;
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1),
+              background 0.22s ease,
+              color 0.2s ease,
+              box-shadow 0.24s ease !important;
 }
 
-.fai-send:active:not(:disabled) {
-  transform: scale(0.92);
+[data-theme="dark"] #fileAiRoot #fileAiForm #fileAiSendBtn,
+html.dark #fileAiRoot #fileAiForm #fileAiSendBtn,
+body.dark-mode #fileAiRoot #fileAiForm #fileAiSendBtn {
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  background: rgba(255, 255, 255, 0.09) !important;
+  color: rgba(226, 232, 240, 0.72) !important;
 }
 
-.fai-send:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+#fileAiRoot #fileAiForm.has-text #fileAiSendBtn,
+[data-theme="dark"] #fileAiRoot #fileAiForm.has-text #fileAiSendBtn,
+html.dark #fileAiRoot #fileAiForm.has-text #fileAiSendBtn,
+body.dark-mode #fileAiRoot #fileAiForm.has-text #fileAiSendBtn {
+  border-color: transparent !important;
+  background: linear-gradient(135deg, #38bdf8 0%, #0284c7 55%, #6366f1 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 20px -4px rgba(2, 132, 199, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+}
+
+#fileAiRoot #fileAiForm.is-busy #fileAiSendBtn {
+  border-color: transparent !important;
+  background: linear-gradient(135deg, #0f172a, #334155) !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.45) !important;
+}
+
+[data-theme="dark"] #fileAiRoot #fileAiForm.is-busy #fileAiSendBtn,
+html.dark #fileAiRoot #fileAiForm.is-busy #fileAiSendBtn,
+body.dark-mode #fileAiRoot #fileAiForm.is-busy #fileAiSendBtn {
+  background: linear-gradient(135deg, #e2e8f0, #94a3b8) !important;
+  color: #0f172a !important;
+}
+
+#fileAiRoot #fileAiForm #fileAiSendBtn .fai-send-stop {
+  display: none;
+}
+
+#fileAiRoot #fileAiForm.is-busy #fileAiSendBtn .fai-send-arrow {
+  display: none;
+}
+
+#fileAiRoot #fileAiForm.is-busy #fileAiSendBtn .fai-send-stop {
+  display: block;
+}
+
+#fileAiRoot #fileAiForm #fileAiSendBtn:hover {
+  transform: scale(1.07) !important;
+}
+
+#fileAiRoot #fileAiForm #fileAiSendBtn:active {
+  transform: scale(0.93) !important;
 }
 
 @media (max-width: 640px) {
@@ -914,8 +1029,8 @@ body.dark-mode .fai-send {
 
   .fai-fab,
   .fai-fab-mascot {
-    width: 64px;
-    height: 64px;
+    width: 88px;
+    height: 88px;
   }
 
   .fai-panel {
@@ -928,16 +1043,19 @@ body.dark-mode .fai-send {
   }
 
   .fai-mascot-toggle {
-    width: 84px;
-    height: 84px;
+    width: 116px;
+    height: 116px;
   }
 
   .fai-messages {
-    max-height: min(320px, calc(100dvh - 210px));
+    max-height: min(320px, calc(100dvh - 250px));
   }
 
-  .fai-input {
-    font-size: 16px; /* Prevent iOS Safari zoom on input focus */
+  #fileAiRoot #fileAiForm #fileAiInput,
+  [data-theme="dark"] #fileAiRoot #fileAiForm #fileAiInput,
+  html.dark #fileAiRoot #fileAiForm #fileAiInput,
+  body.dark-mode #fileAiRoot #fileAiForm #fileAiInput {
+    font-size: 16px !important; /* Prevent iOS Safari zoom on input focus */
   }
 }
 

@@ -474,9 +474,14 @@
           <button type="button" class="fai-mascot-toggle" id="fileAiMascotBtn" aria-label="Minimize AI chat">
             ${buildMascotSvg('fai-hdr', 'ai-mascot-svg')}
           </button>
-          <button type="button" class="fai-mini-close" id="fileAiCloseBtn" aria-label="Close AI chat">
-            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-          </button>
+          <div class="fai-stage-tools">
+            <button type="button" class="fai-mini-btn fai-mini-reset" id="fileAiClearBtn" title="New chat" aria-label="New chat">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg>
+            </button>
+            <button type="button" class="fai-mini-btn" id="fileAiCloseBtn" aria-label="Close AI chat">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
         </div>
         <div class="fai-bubble-shell" id="fileAiBubbleShell">
           <svg class="fai-bubble-tail" viewBox="0 0 28 12" width="28" height="12" aria-hidden="true">
@@ -486,12 +491,10 @@
           <div class="fai-messages" id="fileAiMessages"></div>
         </div>
         <form class="fai-form" id="fileAiForm">
-          <button type="button" class="fai-plus-btn" id="fileAiClearBtn" title="New chat" aria-label="New chat">
-            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          </button>
-          <textarea class="fai-input" id="fileAiInput" rows="1" maxlength="2000" placeholder="Start new chat" aria-label="Message"></textarea>
+          <textarea class="fai-input" id="fileAiInput" rows="1" maxlength="2000" placeholder="Ask anything…" aria-label="Message"></textarea>
           <button type="submit" class="fai-send" id="fileAiSendBtn" aria-label="Send message">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="6 11 12 5 18 11"/></svg>
+            <svg class="fai-send-arrow" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="6 11 12 5 18 11"/></svg>
+            <svg class="fai-send-stop" viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="3"/></svg>
           </button>
         </form>
       </div>
@@ -590,6 +593,7 @@
       els.messages.innerHTML = '';
       els.messages.classList.remove('has-messages');
       els.bubbleShell.classList.remove('has-messages');
+      els.panel.classList.remove('has-messages');
     }
 
     function renderAssistantMessage(el, markdown) {
@@ -606,6 +610,7 @@
     function appendMessage(role, content = '') {
       els.messages.classList.add('has-messages');
       els.bubbleShell.classList.add('has-messages');
+      els.panel.classList.add('has-messages');
       const el = document.createElement('div');
       el.className = `fai-msg ${role}`;
       if (role === 'user') {
@@ -678,17 +683,25 @@
       }
     }
 
+    function setBusyUI(busy) {
+      state.isBusy = Boolean(busy);
+      els.form.classList.toggle('is-busy', state.isBusy);
+      els.sendBtn.disabled = false;
+      els.sendBtn.setAttribute('aria-label', state.isBusy ? 'Stop generating' : 'Send message');
+    }
+
     function autoGrow() {
-      els.input.style.height = 'auto';
-      els.input.style.height = `${Math.min(els.input.scrollHeight, 92)}px`;
+      els.input.style.setProperty('height', '42px', 'important');
+      const nextH = Math.min(Math.max(els.input.scrollHeight, 42), 112);
+      els.input.style.setProperty('height', `${nextH}px`, 'important');
+      els.input.style.setProperty('overflow-y', els.input.scrollHeight > 112 ? 'auto' : 'hidden', 'important');
     }
 
     async function sendQuestion(rawText) {
       const question = String(rawText || '').trim();
       if (!question || state.isBusy || !state.file || !state.file.id) return;
 
-      state.isBusy = true;
-      els.sendBtn.disabled = true;
+      setBusyUI(true);
       els.input.value = '';
       syncInputState();
       autoGrow();
@@ -799,21 +812,22 @@
         state.history.push({ role: 'user', content: question });
         state.history.push({ role: 'assistant', content: fullReply });
         clearTimer('answerTimer');
-        state.isBusy = false;
-        els.sendBtn.disabled = false;
+        setBusyUI(false);
         setMascotState('success', { autoRevertMs: 2400 });
       } catch (err) {
         clearTimer('answerTimer');
-        if (err && err.name === 'AbortError') return;
+        if (err && err.name === 'AbortError') {
+          setBusyUI(false);
+          setMascotState(els.input.value.trim() ? 'writing-question' : 'idle');
+          return;
+        }
         botEl.className = 'fai-msg error';
         botEl.textContent = err.message || 'Something went wrong. Please try again.';
-        state.isBusy = false;
-        els.sendBtn.disabled = false;
+        setBusyUI(false);
         setMascotState('confused', { autoRevertMs: 4000 });
       } finally {
         if (state.abortCtrl === ctrl) state.abortCtrl = null;
-        state.isBusy = false;
-        els.sendBtn.disabled = false;
+        setBusyUI(false);
       }
     }
 
@@ -855,6 +869,10 @@
     });
     els.form.addEventListener('submit', (e) => {
       e.preventDefault();
+      if (state.isBusy && state.abortCtrl) {
+        state.abortCtrl.abort();
+        return;
+      }
       sendQuestion(els.input.value);
     });
 

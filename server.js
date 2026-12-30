@@ -907,6 +907,7 @@ app.use(express.static(path.join(__dirname, 'public'), {
       if (
         base === 'sw.js' ||
         base === 'swr.js' ||
+        base === 'theme.js' ||
         base === 'auth.js' ||
         base === 'auth-modal.js' ||
         base === 'academic-context.js' ||

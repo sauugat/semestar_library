@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light">
 
 <head>
-  <script src="/theme.js"></script>
+  <script src="/theme.js?v=29"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Curriculum Library — Semester Library</title>
@@ -18,7 +18,8 @@
   <script>
     (function() {
       try {
-        var s = localStorage.getItem('theme');
+        var isP2 = /(?:^|\/)plus2(?:\.html)?\/?$/i.test((window.location && window.location.pathname) || '');
+        var s = localStorage.getItem(isP2 ? 'plus2_theme' : 'theme');
         var t = (s === 'dark' || s === 'light') ? s : 'light';
         document.documentElement.setAttribute('data-theme', t);
         if (t === 'dark') {
@@ -4375,8 +4376,446 @@
       }
 
       .course-card-minimal {
-        padding: 14px;
+        padding: 18px 16px;
       }
+    }
+
+    /* ==========================================================================
+       Reference Monochrome Card, Chapter Accordion & File Row Styling
+       ========================================================================== */
+    body.dash {
+      font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    /* Light Mode Surface Tokens (default) */
+    html[data-theme="light"] body.dash {
+      --bg: #f6f6f7;
+      --surface: #ffffff;
+      --border: #e4e4e7;
+      --border-hover: #c4c4ca;
+      --text: #09090b;
+      --text-muted: #71717a;
+      --text-subtle: #71717a;
+      background: #f6f6f7;
+      color: #09090b;
+    }
+
+    /* Dark Mode Surface Tokens (matched to reference dark cards) */
+    [data-theme="dark"] body.dash,
+    body.dark-mode {
+      --bg: #050506;
+      --surface: #111113;
+      --border: #262629;
+      --border-hover: #3f3f46;
+      --text: #f5f5f7;
+      --text-muted: #9a9aa0;
+      --text-subtle: #9a9aa0;
+      background: #050506 !important;
+      color: #f5f5f7 !important;
+    }
+
+    /* Course Card (IMG_9269 style) */
+    .course-card-minimal {
+      background: var(--surface) !important;
+      border: 1px solid var(--border) !important;
+      border-radius: 18px !important;
+      padding: 20px 20px 18px !important;
+      box-shadow: none !important;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: border-color 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
+    }
+
+    .course-card-minimal:hover {
+      border-color: var(--border-hover) !important;
+      box-shadow: none !important;
+    }
+
+    .course-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px !important;
+    }
+
+    .course-code-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 12px !important;
+      border-radius: 999px !important;
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
+      font-size: 12px !important;
+      font-weight: 700 !important;
+      letter-spacing: 0.03em !important;
+      line-height: 1.2 !important;
+      background: #f1f1f3 !important;
+      color: #18181b !important;
+      border: 1px solid #e4e4e7 !important;
+    }
+
+    [data-theme="dark"] .course-code-badge,
+    body.dark-mode .course-code-badge {
+      background: #27272a !important;
+      color: #f5f5f7 !important;
+      border: 1px solid #323236 !important;
+    }
+
+    .course-credit-label {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .course-name-clean {
+      font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+      font-size: 19px !important;
+      font-weight: 700 !important;
+      letter-spacing: -0.02em !important;
+      line-height: 1.28 !important;
+      color: var(--text) !important;
+      margin: 0 !important;
+    }
+
+    .course-card-foot {
+      margin-top: 18px !important;
+      padding-top: 0 !important;
+      border-top: none !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 10px !important;
+    }
+
+    .course-card-foot > span {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+      font-size: 13px !important;
+      font-weight: 400 !important;
+      color: var(--text-muted) !important;
+    }
+
+    .course-arrow-circle {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background: #f4f4f5;
+      border: 1px solid #e4e4e7;
+      color: #52525b;
+      transition: transform 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+
+    [data-theme="dark"] .course-arrow-circle,
+    body.dark-mode .course-arrow-circle {
+      background: #1f1f22;
+      border-color: #323236;
+      color: #a1a1aa;
+    }
+
+    .course-card-minimal:hover .course-arrow-circle {
+      transform: translateX(2px);
+      color: var(--text);
+      border-color: var(--border-hover);
+    }
+
+    /* Drawer Sheet & Chapter Accordion Box (IMG_9270 style) */
+    [data-theme="dark"] .drawer-sheet,
+    body.dark-mode .drawer-sheet {
+      background: #050506 !important;
+    }
+
+    html[data-theme="light"] .drawer-sheet {
+      background: #f6f6f7 !important;
+    }
+
+    .drawer-header {
+      border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+      background: var(--surface) !important;
+    }
+
+    [data-theme="dark"] .drawer-header,
+    body.dark-mode .drawer-header {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09) !important;
+      background: #0a0a0c !important;
+    }
+
+    .clean-unit-row {
+      background: var(--surface) !important;
+      border: 1px solid var(--border) !important;
+      border-radius: 18px !important;
+      margin-bottom: 12px !important;
+      box-shadow: none !important;
+      overflow: hidden;
+    }
+
+    [data-theme="dark"] .clean-unit-row,
+    body.dark-mode .clean-unit-row {
+      background: #111113 !important;
+      border: 1px solid #262629 !important;
+    }
+
+    .clean-unit-head {
+      background: transparent !important;
+      border-bottom: none !important;
+      padding: 16px 18px !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 12px !important;
+      cursor: pointer;
+    }
+
+    .clean-unit-row.open .clean-unit-head {
+      background: transparent !important;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+    }
+
+    [data-theme="dark"] .clean-unit-row.open .clean-unit-head,
+    body.dark-mode .clean-unit-row.open .clean-unit-head {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09) !important;
+    }
+
+    .clean-unit-head-title {
+      font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+      font-size: 16px !important;
+      font-weight: 600 !important;
+      letter-spacing: -0.015em !important;
+      line-height: 1.32 !important;
+      color: var(--text) !important;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .clean-unit-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .clean-unit-head::after {
+      content: '';
+      width: 8px;
+      height: 8px;
+      border-right: 1.8px solid var(--text-muted);
+      border-bottom: 1.8px solid var(--text-muted);
+      transform: rotate(45deg);
+      transition: transform 0.22s ease, border-color 0.2s ease;
+      flex-shrink: 0;
+      margin-left: 4px;
+      margin-top: -3px;
+    }
+
+    .clean-unit-row.open > .clean-unit-head::after {
+      transform: rotate(-135deg);
+      margin-top: 3px;
+      border-color: var(--text);
+    }
+
+    html[data-theme="light"] body .clean-unit-body,
+    html[data-theme="dark"] body .clean-unit-body,
+    body.dark-mode .clean-unit-body {
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      padding: 0 18px !important;
+    }
+
+    html[data-theme="light"] body .clean-unit-row.open > .clean-unit-body,
+    html[data-theme="dark"] body .clean-unit-row.open > .clean-unit-body,
+    body.dark-mode .clean-unit-row.open > .clean-unit-body {
+      padding: 2px 18px 6px !important;
+    }
+
+    /* Flat Divider-Separated File Row (IMG_9270 style — horizontal on mobile AND desktop) */
+    html[data-theme="light"] body .clean-file-item,
+    .clean-file-item {
+      background: transparent !important;
+      border: none !important;
+      border-radius: 0 !important;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+      box-shadow: none !important;
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 14px !important;
+      padding: 15px 0 !important;
+      margin: 0 !important;
+      width: 100% !important;
+      box-sizing: border-box !important;
+      cursor: pointer;
+      transition: opacity 0.16s ease;
+    }
+
+    html[data-theme="dark"] body .clean-file-item,
+    [data-theme="dark"] .clean-file-item,
+    body.dark-mode .clean-file-item {
+      background: transparent !important;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09) !important;
+    }
+
+    .clean-file-item:hover {
+      background: transparent !important;
+      border-color: rgba(0, 0, 0, 0.14) !important;
+      opacity: 0.88;
+    }
+
+    [data-theme="dark"] .clean-file-item:hover,
+    body.dark-mode .clean-file-item:hover {
+      border-color: rgba(255, 255, 255, 0.16) !important;
+    }
+
+    html[data-theme="light"] body .clean-file-item:last-of-type,
+    html[data-theme="dark"] body .clean-file-item:last-of-type,
+    .clean-file-item:last-of-type {
+      border-bottom: none !important;
+    }
+
+    .clean-file-item.active-viewing {
+      background: transparent !important;
+      box-shadow: none !important;
+    }
+
+    .clean-file-left {
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      gap: 14px !important;
+      flex: 1 1 auto !important;
+      min-width: 0 !important;
+      width: auto !important;
+    }
+
+    .clean-file-left > div:not(.clean-file-icon) {
+      flex: 1 1 auto !important;
+      min-width: 0 !important;
+      width: auto !important;
+      overflow: hidden !important;
+    }
+
+    .clean-file-icon {
+      width: 42px !important;
+      height: 42px !important;
+      min-width: 42px !important;
+      border-radius: 12px !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      background: #f1f1f3 !important;
+      color: #18181b !important;
+      border: none !important;
+      flex-shrink: 0 !important;
+    }
+
+    [data-theme="dark"] .clean-file-icon,
+    body.dark-mode .clean-file-icon {
+      background: #27272a !important;
+      color: #f5f5f7 !important;
+      border: none !important;
+    }
+
+    .clean-file-title {
+      font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+      font-size: 15.5px !important;
+      font-weight: 600 !important;
+      letter-spacing: -0.012em !important;
+      line-height: 1.3 !important;
+      color: var(--text) !important;
+      margin: 0 0 3px !important;
+    }
+
+    .clean-file-meta {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+      font-size: 12.5px !important;
+      font-weight: 400 !important;
+      color: var(--text-muted) !important;
+      margin: 0 !important;
+      line-height: 1.3 !important;
+    }
+
+    .clean-file-actions {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: flex-end !important;
+      gap: 4px !important;
+      flex: 0 0 auto !important;
+      width: auto !important;
+      border-top: none !important;
+      padding-top: 0 !important;
+      margin-top: 0 !important;
+    }
+
+    html[data-theme="light"] body .btn-file-view.btn-note-view,
+    html[data-theme="dark"] body .btn-file-view.btn-note-view,
+    .btn-file-view.btn-note-view {
+      width: 34px !important;
+      height: 34px !important;
+      min-width: 34px !important;
+      min-height: 34px !important;
+      flex: 0 0 34px !important;
+      padding: 0 !important;
+      border-radius: 50% !important;
+      border: none !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+    }
+
+    html[data-theme="light"] body .btn-file-view.btn-note-view,
+    html[data-theme="light"] body .btn-file-view.btn-note-view * {
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      color: #52525b !important;
+      stroke: #52525b !important;
+    }
+
+    html[data-theme="light"] body .btn-file-view.btn-note-view:hover,
+    html[data-theme="light"] body .btn-file-view.btn-note-view:hover * {
+      color: #09090b !important;
+      stroke: #09090b !important;
+    }
+
+    html[data-theme="dark"] body .btn-file-view.btn-note-view,
+    html[data-theme="dark"] body .btn-file-view.btn-note-view *,
+    body.dark-mode .btn-file-view.btn-note-view,
+    body.dark-mode .btn-file-view.btn-note-view * {
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      color: #a1a1aa !important;
+      stroke: #a1a1aa !important;
+    }
+
+    html[data-theme="dark"] body .btn-file-view.btn-note-view:hover,
+    html[data-theme="dark"] body .btn-file-view.btn-note-view:hover *,
+    body.dark-mode .btn-file-view.btn-note-view:hover,
+    body.dark-mode .btn-file-view.btn-note-view:hover * {
+      color: #f5f5f7 !important;
+      stroke: #f5f5f7 !important;
+    }
+
+    .chapter-add-note-row {
+      border-top: 1px dashed rgba(0, 0, 0, 0.08) !important;
+      padding: 10px 0 6px !important;
+      margin-top: 2px !important;
+    }
+
+    [data-theme="dark"] .chapter-add-note-row,
+    body.dark-mode .chapter-add-note-row {
+      border-top: 1px dashed rgba(255, 255, 255, 0.1) !important;
     }
   </style>
   <link rel="stylesheet" href="auth-modal.css?v=25">
@@ -7176,9 +7615,8 @@
               <span class="file-custom-check"></span>
             </label>
           ` : ''}
-          <button type="button" class="btn-file-action btn-file-view btn-note-view" onclick="${viewClickFn}" title="Read in same page">
-            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-            <span>View</span>
+          <button type="button" class="btn-file-action btn-file-view btn-note-view" onclick="${viewClickFn}" title="Open note" aria-label="Open note">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
           </button>
           ${canModify ? `
             <div class="file-menu-wrap" onclick="event.stopPropagation();">
@@ -8082,27 +8520,34 @@
       const appCourse = findAppCourseForLibrary(c);
       const showCardSyllabusBtn = Boolean(appCourse || (!c.isCustom && units.length > 0));
       const countLabel = units.length
-        ? (isPlus2Course(c) ? `${units.length} Chapters` : `${units.length} Units`)
+        ? (isPlus2Course(c) ? `${units.length} Chapters` : `${units.length} Syllabus Units`)
         : 'Course';
+      const rawCredit = String(c.credit || '').trim();
+      const topRightLabel = isPlus2Course(c)
+        ? semLabel
+        : (rawCredit ? (/credit/i.test(rawCredit) ? rawCredit : `${rawCredit} Credits`) : semLabel);
 
       return `
         <div class="course-card-minimal" onclick="openDrawer('${escapeJs(c.title)}')">
           <div>
             <div class="course-card-head">
               <span class="course-code-badge">${escapeHtml(c.code || 'COURSE')}</span>
+              <span class="course-credit-label">${escapeHtml(topRightLabel)}</span>
             </div>
             <h3 class="course-name-clean">${escapeHtml(c.title)}</h3>
           </div>
           <div class="course-card-foot">
-            <span>${countLabel} &middot; ${semLabel}</span>
-            <div style="display:flex; align-items:center; gap:8px;">
+            <span>${countLabel} &middot; Notes &amp; PYQs</span>
+            <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
               ${showCardSyllabusBtn ? `
                 <button type="button" class="view-syllabus-pill-btn card-syllabus-btn" onclick="openCourseSyllabusByTitle('${escapeJs(c.originalTitle || c.title)}', '${escapeJs(c.code || '')}', event)" title="View full syllabus for ${escapeHtml(c.title)}">
                   ${renderSyllabusBookIconSvg(11)}
                   <span>View Syllabus</span>
                 </button>
               ` : ''}
-              <span class="open-label">Explore &rarr;</span>
+              <span class="course-arrow-circle" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+              </span>
             </div>
           </div>
         </div>
@@ -8263,10 +8708,12 @@
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>
               </span>
             ` : ''}
-            <div class="clean-file-icon">${getFileBadge(f.originalName || f.title)}</div>
+            <div class="clean-file-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/></svg>
+            </div>
             <div style="min-width:0;">
               <p class="clean-file-title" title="${escapeHtml(f.title || f.originalName)}">${escapeHtml(f.title || f.originalName)}</p>
-              <p class="clean-file-meta">By ${escapeHtml(f.uploaderName || 'Student')}</p>
+              <p class="clean-file-meta">${escapeHtml(getFileBadge(f.originalName || f.title))} &middot; By ${escapeHtml(f.uploaderName || 'Student')}</p>
             </div>
           </div>
           ${renderFileActions(f, false, canManageThisCourse)}

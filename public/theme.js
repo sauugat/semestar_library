@@ -17,7 +17,8 @@
 (function () {
   'use strict';
 
-  const THEME_KEY = 'theme';
+  const IS_PLUS2_THEME = /(?:^|\/)plus2(?:\.html)?\/?$/i.test((window.location && window.location.pathname) || '');
+  const THEME_KEY = IS_PLUS2_THEME ? 'plus2_theme' : 'theme';
 
   function getSystemPreference() {
     return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches

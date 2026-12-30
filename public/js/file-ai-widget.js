@@ -478,7 +478,13 @@
             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
-        <div class="fai-messages" id="fileAiMessages"></div>
+        <div class="fai-bubble-shell" id="fileAiBubbleShell">
+          <svg class="fai-bubble-tail" viewBox="0 0 28 12" width="28" height="12" aria-hidden="true">
+            <path class="fai-bubble-tail-fill" d="M1 12 C7 11.5 10.2 1.8 14 1.8 C17.8 1.8 21 11.5 27 12 Z"/>
+            <path class="fai-bubble-tail-stroke" d="M1 11.2 C7 10.8 10.2 1.8 14 1.8 C17.8 1.8 21 10.8 27 11.2" fill="none" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <div class="fai-messages" id="fileAiMessages"></div>
+        </div>
         <form class="fai-form" id="fileAiForm">
           <button type="button" class="fai-plus-btn" id="fileAiClearBtn" title="New chat" aria-label="New chat">
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -500,6 +506,7 @@
       fab: rootEl.querySelector('#fileAiFab'),
       panel: rootEl.querySelector('#fileAiPanel'),
       mascotBtn: rootEl.querySelector('#fileAiMascotBtn'),
+      bubbleShell: rootEl.querySelector('#fileAiBubbleShell'),
       messages: rootEl.querySelector('#fileAiMessages'),
       form: rootEl.querySelector('#fileAiForm'),
       input: rootEl.querySelector('#fileAiInput'),
@@ -556,6 +563,7 @@
       els.root.querySelectorAll('[data-fai-mascot]').forEach((svg) => {
         svg.className.baseVal = `ai-mascot state-${safeState}`;
       });
+      els.bubbleShell.classList.toggle('is-confused', safeState === 'confused');
       updateSubtitleForState();
       if (autoRevertMs > 0) {
         state.revertTimer = setTimeout(() => {
@@ -581,6 +589,7 @@
     function renderWelcome() {
       els.messages.innerHTML = '';
       els.messages.classList.remove('has-messages');
+      els.bubbleShell.classList.remove('has-messages');
     }
 
     function renderAssistantMessage(el, markdown) {
@@ -596,6 +605,7 @@
 
     function appendMessage(role, content = '') {
       els.messages.classList.add('has-messages');
+      els.bubbleShell.classList.add('has-messages');
       const el = document.createElement('div');
       el.className = `fai-msg ${role}`;
       if (role === 'user') {

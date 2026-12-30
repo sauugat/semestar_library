@@ -542,16 +542,84 @@
     }
 
     .drawer-preview-header {
-      display: flex;
+      display: none;
       align-items: center;
       justify-content: space-between;
       gap: 14px;
-      padding: 14px 22px;
+      padding: 0 22px;
+      height: 60px;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 40%;
       background: #0b0f19;
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      flex-shrink: 0;
       color: #f8fafc;
-      z-index: 5;
+      z-index: 1200;
+      box-sizing: border-box;
+      transform-origin: top left;
+      will-change: transform;
+    }
+
+    body.reader-active .drawer-preview-header {
+      display: flex;
+    }
+
+    body.reader-active.reader-fullscreen .drawer-preview-header {
+      right: 0;
+    }
+
+    @media (max-width: 900px) {
+      .drawer-preview-header {
+        right: 0;
+        padding: 0 12px;
+      }
+    }
+
+    .preview-zoom-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      flex-shrink: 0;
+    }
+
+    .preview-zoom-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 26px;
+      height: 26px;
+      padding: 0 6px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .preview-zoom-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+    }
+
+    .preview-zoom-label {
+      min-width: 44px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    @media (max-width: 640px) {
+      .preview-zoom-controls {
+        display: none;
+      }
     }
 
     .preview-header-info {
@@ -704,9 +772,45 @@
       background: #0f172a;
       display: flex;
       flex-direction: column;
+      padding-top: 0;
+      box-sizing: border-box;
       overscroll-behavior-y: contain;
       -webkit-overflow-scrolling: touch;
       scroll-behavior: smooth;
+    }
+
+    body.reader-active .drawer-preview-body {
+      padding-top: 60px;
+    }
+
+    .preview-viewport-scroll {
+      width: 100%;
+      height: 100%;
+      overflow: auto;
+      position: relative;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      background: #0f172a;
+    }
+
+    .preview-zoom-sizer {
+      position: relative;
+      min-width: 100%;
+      min-height: 100%;
+      width: 100%;
+      height: 100%;
+    }
+
+    .preview-zoom-viewport {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      transform-origin: top left;
+      will-change: transform;
+      display: flex;
+      flex-direction: column;
     }
 
     .preview-empty-state {
@@ -5048,39 +5152,8 @@
   <!-- Split Workspace Course & In-Page Reader Overlay -->
   <div class="drawer-overlay" id="drawerOverlay">
     <div class="drawer-workspace" id="drawerWorkspace">
-      <!-- Left In-Page Document Reader Pane -->
+      <!-- Left In-Page Document Reader Pane (scrollable PDF wrapper, separated from fixed header) -->
       <div class="drawer-preview-pane" id="drawerPreviewPane">
-        <!-- Preview Top Bar -->
-        <div class="drawer-preview-header" id="previewHeader">
-          <div class="preview-header-info">
-            <button type="button" class="preview-mobile-back-btn" id="previewMobileBackBtn" onclick="closeInlineFilePreview(true)" title="Back to Course Notes">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-              <span>Notes</span>
-            </button>
-            <span class="preview-badge doc" id="previewFileBadge">READER</span>
-            <div class="preview-title-wrap">
-              <h3 class="preview-file-title" id="previewFileTitle">Select a note to preview</h3>
-              <p class="preview-file-sub" id="previewFileSub">Gandaki University Curriculum</p>
-            </div>
-          </div>
-          <div class="preview-header-actions">
-            <a href="#" id="previewExternalLink" target="_blank" class="preview-action-btn" title="Open in new tab" onclick="return handlePreviewExternalClick(event)">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-              <span class="btn-text-desktop">New Tab</span>
-            </a>
-            <a href="#" id="previewDownloadLink" download class="preview-action-btn primary" title="Download File" onclick="return handlePreviewDownloadClick(event)">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span>Download</span>
-            </a>
-            <button type="button" class="preview-action-btn" id="previewFullscreenBtn" onclick="togglePreviewFullscreen()" title="Toggle Fullscreen">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" id="previewFullscreenIcon"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-            </button>
-            <button type="button" class="preview-action-btn close-btn" onclick="closeInlineFilePreview()" title="Close Reader">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </button>
-          </div>
-        </div>
-
         <!-- Preview Body Container -->
         <div class="drawer-preview-body" id="previewBody">
           <!-- Empty / Guidance State -->
@@ -5103,9 +5176,15 @@
               <div class="loading-spinner" style="width:30px; height:30px; border-width:2.5px;"></div>
               <span>Opening document…</span>
             </div>
-            <iframe id="previewIframe" class="preview-iframe" title="Document Viewer" src="about:blank"></iframe>
-            <div id="previewImageWrap" class="preview-image-wrap" style="display:none;">
-              <img id="previewImage" src="" alt="Study Material">
+            <div class="preview-viewport-scroll" id="previewViewportScroll">
+              <div class="preview-zoom-sizer" id="previewZoomSizer">
+                <div class="preview-zoom-viewport" id="previewZoomViewport">
+                  <iframe id="previewIframe" class="preview-iframe" title="Document Viewer" src="about:blank"></iframe>
+                  <div id="previewImageWrap" class="preview-image-wrap" style="display:none;">
+                    <img id="previewImage" src="" alt="Study Material">
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -5149,6 +5228,42 @@
           </button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Fixed Document Reader Header (kept outside transformed/blurred overlay & scrollable PDF wrapper) -->
+  <div class="drawer-preview-header" id="previewHeader">
+    <div class="preview-header-info">
+      <button type="button" class="preview-mobile-back-btn" id="previewMobileBackBtn" onclick="closeInlineFilePreview(true)" title="Back to Course Notes">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        <span>Notes</span>
+      </button>
+      <span class="preview-badge doc" id="previewFileBadge">READER</span>
+      <div class="preview-title-wrap">
+        <h3 class="preview-file-title" id="previewFileTitle">Select a note to preview</h3>
+        <p class="preview-file-sub" id="previewFileSub">Gandaki University Curriculum</p>
+      </div>
+    </div>
+    <div class="preview-header-actions">
+      <div class="preview-zoom-controls" aria-label="Document zoom controls">
+        <button type="button" class="preview-zoom-btn" onclick="adjustPreviewZoom(-0.25)" title="Zoom out" aria-label="Zoom out">&minus;</button>
+        <button type="button" class="preview-zoom-btn preview-zoom-label" id="previewZoomLabel" onclick="resetPreviewZoom()" title="Reset zoom to 100%">100%</button>
+        <button type="button" class="preview-zoom-btn" onclick="adjustPreviewZoom(0.25)" title="Zoom in" aria-label="Zoom in">+</button>
+      </div>
+      <a href="#" id="previewExternalLink" target="_blank" class="preview-action-btn" title="Open in new tab" onclick="return handlePreviewExternalClick(event)">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        <span class="btn-text-desktop">New Tab</span>
+      </a>
+      <a href="#" id="previewDownloadLink" download class="preview-action-btn primary" title="Download File" onclick="return handlePreviewDownloadClick(event)">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span>Download</span>
+      </a>
+      <button type="button" class="preview-action-btn" id="previewFullscreenBtn" onclick="togglePreviewFullscreen()" title="Toggle Fullscreen">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" id="previewFullscreenIcon"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+      </button>
+      <button type="button" class="preview-action-btn close-btn" onclick="closeInlineFilePreview()" title="Close Reader">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
     </div>
   </div>
 
@@ -7789,6 +7904,10 @@
       if (!f) return;
       CURRENT_PREVIEW_FILE = f;
       document.getElementById('drawerWorkspace').classList.add('reading-file');
+      document.body.classList.add('reader-active');
+      resetPreviewZoom();
+      initPreviewZoomAndHeaderPin();
+      syncPreviewHeaderToVisualViewport();
 
       // Highlight active note item row
       document.querySelectorAll('.clean-file-item').forEach(item => {
@@ -7940,10 +8059,116 @@
       }
     };
 
+    let PDF_ZOOM_SCALE = 1;
+    let PREVIEW_ZOOM_BOUND = false;
+    let PREVIEW_GESTURE_BASE = 1;
+
+    function applyPreviewZoom(nextScale) {
+      const clamped = Math.max(0.5, Math.min(3, Math.round(nextScale * 100) / 100));
+      PDF_ZOOM_SCALE = clamped;
+      const viewport = document.getElementById('previewZoomViewport');
+      const sizer = document.getElementById('previewZoomSizer');
+      const scroller = document.getElementById('previewViewportScroll');
+      const label = document.getElementById('previewZoomLabel');
+
+      if (label) label.textContent = `${Math.round(clamped * 100)}%`;
+      if (!viewport || !sizer) return;
+
+      if (clamped === 1) {
+        viewport.style.transform = '';
+        viewport.style.width = '100%';
+        viewport.style.height = '100%';
+        sizer.style.width = '100%';
+        sizer.style.height = '100%';
+        return;
+      }
+
+      const baseW = scroller ? scroller.clientWidth : viewport.offsetWidth;
+      const baseH = scroller ? scroller.clientHeight : viewport.offsetHeight;
+      if (baseW > 0 && baseH > 0) {
+        viewport.style.width = `${baseW}px`;
+        viewport.style.height = `${baseH}px`;
+        sizer.style.width = `${Math.round(baseW * clamped)}px`;
+        sizer.style.height = `${Math.round(baseH * clamped)}px`;
+      }
+      viewport.style.transform = `scale(${clamped})`;
+    }
+
+    window.adjustPreviewZoom = function (delta) {
+      applyPreviewZoom(PDF_ZOOM_SCALE + delta);
+    };
+
+    window.resetPreviewZoom = function () {
+      applyPreviewZoom(1);
+      const scroller = document.getElementById('previewViewportScroll');
+      if (scroller) {
+        scroller.scrollTop = 0;
+        scroller.scrollLeft = 0;
+      }
+    };
+
+    function syncPreviewHeaderToVisualViewport() {
+      const header = document.getElementById('previewHeader');
+      if (!header) return;
+      if (!document.body.classList.contains('reader-active') || !window.visualViewport) {
+        header.style.transform = '';
+        header.style.width = '';
+        return;
+      }
+      const vv = window.visualViewport;
+      if (vv.scale > 1.01) {
+        header.style.width = `${Math.round(vv.width * vv.scale)}px`;
+        header.style.transform = `translate3d(${vv.offsetLeft}px, ${vv.offsetTop}px, 0) scale(${1 / vv.scale})`;
+      } else {
+        header.style.transform = '';
+        header.style.width = '';
+      }
+    }
+
+    function initPreviewZoomAndHeaderPin() {
+      if (PREVIEW_ZOOM_BOUND) return;
+      PREVIEW_ZOOM_BOUND = true;
+      const body = document.getElementById('previewBody');
+      if (body) {
+        body.addEventListener('wheel', (e) => {
+          if (!document.body.classList.contains('reader-active')) return;
+          if (e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+            const step = -e.deltaY * 0.008;
+            applyPreviewZoom(PDF_ZOOM_SCALE + step);
+          }
+        }, { passive: false });
+
+        body.addEventListener('gesturestart', (e) => {
+          if (!document.body.classList.contains('reader-active')) return;
+          e.preventDefault();
+          PREVIEW_GESTURE_BASE = PDF_ZOOM_SCALE;
+        }, { passive: false });
+
+        body.addEventListener('gesturechange', (e) => {
+          if (!document.body.classList.contains('reader-active')) return;
+          e.preventDefault();
+          applyPreviewZoom(PREVIEW_GESTURE_BASE * (e.scale || 1));
+        }, { passive: false });
+      }
+
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', syncPreviewHeaderToVisualViewport);
+        window.visualViewport.addEventListener('scroll', syncPreviewHeaderToVisualViewport);
+      }
+      window.addEventListener('resize', () => {
+        if (PDF_ZOOM_SCALE !== 1) applyPreviewZoom(PDF_ZOOM_SCALE);
+        syncPreviewHeaderToVisualViewport();
+      });
+    }
+
     window.closeInlineFilePreview = function (fromMobileBack = false) {
       const previewPane = document.getElementById('drawerPreviewPane');
       const workspace = document.getElementById('drawerWorkspace');
       if (workspace) workspace.classList.remove('fullscreen-preview', 'reading-file');
+      document.body.classList.remove('reader-active', 'reader-fullscreen');
+      resetPreviewZoom();
+      syncPreviewHeaderToVisualViewport();
       updateFullscreenIcon(false);
 
       if (fromMobileBack) {
@@ -7987,7 +8212,12 @@
       const workspace = document.getElementById('drawerWorkspace');
       if (!workspace) return;
       const isFull = workspace.classList.toggle('fullscreen-preview');
+      document.body.classList.toggle('reader-fullscreen', isFull);
       updateFullscreenIcon(isFull);
+      syncPreviewHeaderToVisualViewport();
+      if (PDF_ZOOM_SCALE !== 1) {
+        setTimeout(() => applyPreviewZoom(PDF_ZOOM_SCALE), 50);
+      }
     };
 
     function updateFullscreenIcon(isFull) {

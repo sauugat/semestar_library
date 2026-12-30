@@ -472,7 +472,6 @@
 
     .clean-file-item {
       contain: none !important;
-      transform: none !important;
       overflow: visible !important;
       position: relative;
       z-index: 1;
@@ -4551,7 +4550,7 @@
       border-radius: 18px !important;
       margin-bottom: 12px !important;
       box-shadow: none !important;
-      overflow: hidden;
+      overflow: visible;
     }
 
     [data-theme="dark"] .clean-unit-row,
@@ -4816,6 +4815,28 @@
     [data-theme="dark"] .chapter-add-note-row,
     body.dark-mode .chapter-add-note-row {
       border-top: 1px dashed rgba(255, 255, 255, 0.1) !important;
+    }
+
+    .file-drag-handle {
+      touch-action: none;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 2px;
+      margin-left: -4px;
+      flex-shrink: 0;
+    }
+
+    .file-drag-handle:active {
+      cursor: grabbing;
+    }
+
+    .file-dropdown-item.btn-file-move:disabled {
+      opacity: 0.35;
+      pointer-events: none;
     }
   </style>
   <link rel="stylesheet" href="auth-modal.css?v=25">
@@ -7632,6 +7653,16 @@
                   <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                   <span>Open in New Tab</span>
                 </button>
+                ${!isSearchResult ? `
+                  <button type="button" class="file-dropdown-item btn-file-move" role="menuitem" onclick="closeAllFileMenus(); moveChapterFileStep(${f.id}, -1, event)">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+                    <span>Move Up</span>
+                  </button>
+                  <button type="button" class="file-dropdown-item btn-file-move" role="menuitem" onclick="closeAllFileMenus(); moveChapterFileStep(${f.id}, 1, event)">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                    <span>Move Down</span>
+                  </button>
+                ` : ''}
                 <button type="button" class="file-dropdown-item" role="menuitem" onclick="closeAllFileMenus(); editLibraryFilePrompt(${f.id}, event)">
                   <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
                   <span>Rename</span>
@@ -8140,8 +8171,8 @@
         }
 
         clearSelectedDrawerFiles();
+        removeFilesInPlace(fileIds);
         showToast(`Deleted ${fileIds.length} ${fileIds.length === 1 ? 'note' : 'notes'}`);
-        await refreshLibraryData();
       } catch (err) {
         console.error('Batch delete error:', err);
         showToast(err.message || 'Could not delete selected files', 'error');
@@ -8191,8 +8222,8 @@
           throw new Error(data.message || 'Failed to delete note');
         }
 
+        removeFilesInPlace([id]);
         showToast('Note deleted');
-        await refreshLibraryData();
       } catch (err) {
         console.error('Delete error:', err);
         showToast(err.message || 'Could not delete note', 'error');
@@ -8256,8 +8287,8 @@
           throw new Error(data.message || 'Failed to delete chapter notes');
         }
 
+        removeFilesInPlace(fileIds);
         showToast(`Deleted ${fileIds.length} ${fileIds.length === 1 ? 'note' : 'notes'}`);
-        await refreshLibraryData();
       } catch (err) {
         console.error('Delete chapter error:', err);
         showToast(err.message || 'Could not delete chapter notes', 'error');
@@ -9359,12 +9390,27 @@
         saveLocalSubjectRename(oldTitle, resolvedTitle, course.code);
         course.title = resolvedTitle;
         CURRENT_DRAWER_COURSE = course;
+        ALL_FILES.forEach(f => {
+          if (isSameChapterName(f.subject, oldTitle)) f.subject = resolvedTitle;
+        });
+        CURRENT_DRAWER_FILES.forEach(f => {
+          if (isSameChapterName(f.subject, oldTitle)) f.subject = resolvedTitle;
+        });
+        FILE_STATS.forEach(s => {
+          if (isSameChapterName(s.subject, oldTitle)) s.subject = resolvedTitle;
+        });
+        if (dCourseTitleEl) dCourseTitleEl.textContent = resolvedTitle;
+        const emptyTitleEl = document.getElementById('emptyCourseTitle');
+        if (emptyTitleEl) emptyTitleEl.textContent = `${resolvedTitle} Reader`;
+        history.replaceState(null, '', `#${encodeURIComponent(resolvedTitle)}`);
+        if (window.SWR && typeof window.SWR.invalidate === 'function') {
+          window.SWR.invalidate(['/api/library', '/api/files', '/api/posts']);
+        }
         if (window.AcademicContext && typeof window.AcademicContext.invalidateAcademicContext === 'function') {
           window.AcademicContext.invalidateAcademicContext();
         }
+        renderView();
         showToast('Subject name updated');
-        await refreshLibraryData();
-        openDrawer(course.title);
       } catch (err) {
         if (dCourseTitleEl) dCourseTitleEl.textContent = oldTitle;
         showToast(err.message || 'Failed to update subject name', 'error');
@@ -9445,8 +9491,11 @@
           })
         });
       } catch (_) {}
+      if (window.SWR && typeof window.SWR.invalidate === 'function') {
+        window.SWR.invalidate(['/api/library', '/api/files']);
+      }
+      addChapterRowInPlace(subjectTitle, rawSemester, subjectCode, cleanChap);
       showToast('Chapter added');
-      await openDrawer(subjectTitle, null, null, cleanChap);
     };
 
     window.renameChapterPrompt = async function (subjectTitle, oldChapter, originalUnitKey = '', subjectCode = '', event = null) {
@@ -9486,9 +9535,8 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.message || 'Could not update chapter name.');
+        renameChapterInPlace(subjectTitle, oldChapter, origKey, cleanNew, subjectCode);
         showToast('Chapter renamed');
-        await refreshLibraryData();
-        await openDrawer(subjectTitle, null, null, cleanNew);
       } catch (err) {
         showToast(err.message || 'Failed to update chapter name', 'error');
       }
@@ -9542,9 +9590,8 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.message || 'Could not delete chapter.');
+        removeChapterRowInPlace(displayChapName, origKey, fileIds);
         showToast('Chapter deleted');
-        await refreshLibraryData();
-        await openDrawer(subjectTitle);
       } catch (err) {
         showToast(err.message || 'Failed to delete chapter', 'error');
       }
@@ -9584,9 +9631,33 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.message || 'Could not rename note.');
-        f.title = newTitle.trim();
+        const cleanTitle = newTitle.trim();
+        f.title = cleanTitle;
+        const inAll = ALL_FILES.find(x => Number(x.id) === id);
+        if (inAll) inAll.title = cleanTitle;
+        const inDrawer = CURRENT_DRAWER_FILES.find(x => Number(x.id) === id);
+        if (inDrawer) inDrawer.title = cleanTitle;
+        document.querySelectorAll(`.clean-file-item[data-file-id="${id}"]`).forEach(rowEl => {
+          const titleEl = rowEl.querySelector('.clean-file-title');
+          if (titleEl) {
+            titleEl.textContent = cleanTitle;
+            titleEl.title = cleanTitle;
+          }
+          const cb = rowEl.querySelector('.file-select-checkbox');
+          if (cb) cb.dataset.fileTitle = cleanTitle;
+        });
+        if (CURRENT_PREVIEW_FILE && Number(CURRENT_PREVIEW_FILE.id) === id) {
+          CURRENT_PREVIEW_FILE.title = cleanTitle;
+          const previewTitleEl = document.getElementById('previewFileTitle');
+          if (previewTitleEl) {
+            previewTitleEl.textContent = cleanTitle;
+            previewTitleEl.title = cleanTitle;
+          }
+        }
+        if (window.SWR && typeof window.SWR.invalidate === 'function') {
+          window.SWR.invalidate(['/api/library', '/api/files', '/api/posts']);
+        }
         showToast('Note renamed');
-        await refreshLibraryData();
       } catch (err) {
         showToast(err.message || 'Failed to rename note', 'error');
       }
@@ -9859,6 +9930,195 @@
         return `[${merged.join(',')}]`;
       });
       if (updated !== oc) deleteBtn.setAttribute('onclick', updated);
+    }
+
+    function removeChapterMenuFileIds(unitRow, removedIds) {
+      if (!unitRow || !removedIds.length) return;
+      const removedSet = new Set(removedIds.map(Number));
+      const deleteBtn = unitRow.querySelector('.chapter-dropdown-item.danger[onclick*="deleteEntireChapterPrompt"]');
+      if (!deleteBtn) return;
+      const oc = deleteBtn.getAttribute('onclick') || '';
+      const updated = oc.replace(/\[([^\]]*)\]/, (_, inner) => {
+        const remaining = inner.split(',').map(s => s.trim()).filter(Boolean).map(Number).filter(n => Number.isFinite(n) && !removedSet.has(n));
+        return `[${remaining.join(',')}]`;
+      });
+      if (updated !== oc) deleteBtn.setAttribute('onclick', updated);
+    }
+
+    function removeFilesInPlace(fileIds) {
+      const idSet = new Set((fileIds || []).map(Number).filter(Number.isFinite));
+      if (!idSet.size) return;
+
+      ALL_FILES = ALL_FILES.filter(f => !idSet.has(Number(f.id)));
+      CURRENT_DRAWER_FILES.filter(f => idSet.has(Number(f.id))).forEach(removed => {
+        const stat = FILE_STATS.find(s =>
+          isSameChapterName(s.semester, removed.semester) &&
+          isSameChapterName(s.subject, removed.subject) &&
+          isSameChapterName(s.chapter, removed.chapter || '')
+        );
+        if (stat && stat.fileCount > 0) stat.fileCount -= 1;
+      });
+      CURRENT_DRAWER_FILES = CURRENT_DRAWER_FILES.filter(f => !idSet.has(Number(f.id)));
+
+      if (CURRENT_PREVIEW_FILE && idSet.has(Number(CURRENT_PREVIEW_FILE.id))) {
+        closeInlineFilePreview();
+      }
+
+      const affectedBodies = new Set();
+      idSet.forEach(id => {
+        document.querySelectorAll(`.clean-file-item[data-file-id="${id}"]`).forEach(el => {
+          const body = el.closest('.clean-unit-body');
+          if (body) affectedBodies.add(body);
+          el.remove();
+        });
+      });
+
+      affectedBodies.forEach(unitBody => {
+        const unitRow = unitBody.closest('.clean-unit-row');
+        removeChapterMenuFileIds(unitRow, Array.from(idSet));
+        const remainingRows = Array.from(unitBody.querySelectorAll('.clean-file-item'));
+        const addNoteFooter = unitBody.querySelector('.chapter-add-note-row');
+        if (remainingRows.length === 0) {
+          const emptyDiv = document.createElement('div');
+          emptyDiv.style.cssText = 'padding:4px 0 6px;';
+          emptyDiv.innerHTML = '<p style="font-size:12px; color:var(--text-subtle); margin:0;">No notes for this chapter yet.</p>';
+          if (addNoteFooter) unitBody.insertBefore(emptyDiv, addNoteFooter);
+          else unitBody.appendChild(emptyDiv);
+        }
+        if (remainingRows.length <= 1) {
+          remainingRows.forEach(r => {
+            r.removeAttribute('title');
+            const h = r.querySelector('.file-drag-handle');
+            if (h) h.remove();
+          });
+          if (addNoteFooter) {
+            const hint = addNoteFooter.querySelector('span');
+            if (hint) hint.textContent = '';
+          }
+        }
+        refreshChapterMoveButtons(unitBody);
+      });
+
+      if (window.SWR && typeof window.SWR.invalidate === 'function') {
+        window.SWR.invalidate(['/api/library', '/api/files', '/api/posts']);
+      }
+    }
+
+    function addChapterRowInPlace(subjectTitle, rawSemester, subjectCode, cleanChap) {
+      const drawerBody = document.getElementById('drawerBody');
+      if (!drawerBody || !CURRENT_DRAWER_COURSE) return;
+      if (!drawerBody.querySelector('.clean-unit-row')) {
+        drawerBody.innerHTML = '';
+      }
+      const existing = findTargetUnitRowInDrawer(drawerBody, cleanChap);
+      if (existing) {
+        existing.classList.add('open');
+        existing.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        return;
+      }
+      const canManage = Boolean(window.CAN_MANAGE_CURRENT_DRAWER_COURSE || canManageLibrarySubject(subjectTitle, subjectCode));
+      const safeSub = escapeJs(CURRENT_DRAWER_COURSE.title);
+      const safeSem = CURRENT_DRAWER_COURSE.rawSemester;
+      const safeChapJs = escapeJs(cleanChap);
+      const safeChapHtml = escapeHtml(cleanChap);
+      const wrap = document.createElement('div');
+      wrap.innerHTML = `
+        <div class="clean-unit-row open" data-unit-chapter="${safeChapHtml}" data-original-chapter="${safeChapHtml}">
+          <div class="clean-unit-head" onclick="this.parentElement.classList.toggle('open')">
+            <span class="clean-unit-head-title">${safeChapHtml}</span>
+            <div class="clean-unit-head-actions">
+              ${renderViewSyllabusChapterBtnHtml(CURRENT_DRAWER_COURSE, null, cleanChap)}
+              ${canManage ? renderChapterThreeDotMenuHtml(CURRENT_DRAWER_COURSE.title, CURRENT_DRAWER_COURSE.code, cleanChap, cleanChap, []) : ''}
+            </div>
+          </div>
+          <div class="clean-unit-body" data-chapter-list="${safeChapHtml}">
+            ${canManage ? renderChapterSelectionBarHtml(CURRENT_DRAWER_COURSE.title, cleanChap) : ''}
+            <div style="padding:4px 0 6px;">
+              <p style="font-size:12px; color:var(--text-subtle); margin:0;">No notes for this chapter yet.</p>
+            </div>
+            ${canManage ? `
+              <div class="chapter-add-note-row" style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding-top:6px; margin-top:4px; border-top:1px dashed rgba(0,0,0,0.06);">
+                <span style="font-size:11px; color:var(--text-subtle);"></span>
+                <button type="button" onclick="triggerChapterDirectFileUpload('${safeSub}', '${safeSem}', '${safeChapJs}', this, event)" class="btn-file-action btn-file-view chapter-quick-upload-btn" style="font-size:11.5px; padding:4px 10px; cursor:pointer;">+ Add Note to this Chapter</button>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+      const row = wrap.firstElementChild;
+      if (row) {
+        drawerBody.appendChild(row);
+        row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      if (canManage) initChapterFileReordering(CURRENT_DRAWER_COURSE.title);
+    }
+
+    function renameChapterInPlace(subjectTitle, oldChapter, origKey, cleanNew, subjectCode) {
+      ALL_FILES.forEach(f => {
+        if (isSameChapterName(f.subject, subjectTitle) && (isSameChapterName(f.chapter, oldChapter) || isSameChapterName(f.chapter, origKey))) {
+          f.chapter = cleanNew;
+        }
+      });
+      CURRENT_DRAWER_FILES.forEach(f => {
+        if (isSameChapterName(f.chapter, oldChapter) || isSameChapterName(f.chapter, origKey)) {
+          f.chapter = cleanNew;
+        }
+      });
+      FILE_STATS.forEach(s => {
+        if (isSameChapterName(s.subject, subjectTitle) && (isSameChapterName(s.chapter, oldChapter) || isSameChapterName(s.chapter, origKey))) {
+          s.chapter = cleanNew;
+        }
+      });
+      const drawerBody = document.getElementById('drawerBody');
+      const unitRow = findTargetUnitRowInDrawer(drawerBody, oldChapter) || findTargetUnitRowInDrawer(drawerBody, origKey);
+      if (unitRow) {
+        unitRow.dataset.unitChapter = cleanNew;
+        const titleEl = unitRow.querySelector('.clean-unit-head-title');
+        if (titleEl) titleEl.textContent = cleanNew;
+        const bodyEl = unitRow.querySelector('.clean-unit-body');
+        if (bodyEl) {
+          bodyEl.setAttribute('data-chapter-list', cleanNew);
+          bodyEl.querySelectorAll('.clean-file-item').forEach(el => el.setAttribute('data-chapter-key', cleanNew));
+        }
+        const safeSub = escapeJs(subjectTitle);
+        const safeCode = escapeJs(subjectCode || '');
+        const safeNew = escapeJs(cleanNew);
+        const safeOrig = escapeJs(origKey);
+        const renameBtn = unitRow.querySelector('.chapter-dropdown-item[onclick*="renameChapterPrompt"]');
+        if (renameBtn) renameBtn.setAttribute('onclick', `renameChapterPrompt('${safeSub}', '${safeNew}', '${safeOrig}', '${safeCode}', event)`);
+        const delBtn = unitRow.querySelector('.chapter-dropdown-item[onclick*="deleteEntireChapterPrompt"]');
+        if (delBtn) {
+          const prevOc = delBtn.getAttribute('onclick') || '';
+          const idMatch = prevOc.match(/\[[^\]]*\]/);
+          const idsPart = idMatch ? idMatch[0] : '[]';
+          delBtn.setAttribute('onclick', `deleteEntireChapterPrompt('${safeSub}', '${safeCode}', '${safeNew}', '${safeOrig}', ${idsPart}, event)`);
+        }
+        const selDelBtn = unitRow.querySelector('.chapter-dropdown-item[onclick*="deleteSelectedNotesInChapter"]');
+        if (selDelBtn) selDelBtn.setAttribute('onclick', `deleteSelectedNotesInChapter(this, '${safeSub}', '${safeNew}', event)`);
+        const upBtn = unitRow.querySelector('.chapter-quick-upload-btn');
+        if (upBtn && CURRENT_DRAWER_COURSE) {
+          upBtn.setAttribute('onclick', `triggerChapterDirectFileUpload('${safeSub}', '${CURRENT_DRAWER_COURSE.rawSemester}', '${safeNew}', this, event)`);
+        }
+      }
+      if (window.SWR && typeof window.SWR.invalidate === 'function') {
+        window.SWR.invalidate(['/api/library', '/api/files', '/api/posts']);
+      }
+    }
+
+    function removeChapterRowInPlace(displayChapName, origKey, fileIds = []) {
+      if (fileIds && fileIds.length) {
+        removeFilesInPlace(fileIds);
+      }
+      const drawerBody = document.getElementById('drawerBody');
+      if (!drawerBody) return;
+      const unitRow = findTargetUnitRowInDrawer(drawerBody, displayChapName) || findTargetUnitRowInDrawer(drawerBody, origKey);
+      if (unitRow) unitRow.remove();
+      if (!drawerBody.querySelector('.clean-unit-row') && CURRENT_DRAWER_COURSE) {
+        drawerBody.innerHTML = `<div style="text-align:center; padding:36px 20px; color:var(--text-muted); font-size:13px; border:1.5px dashed var(--border); border-radius:14px; background:var(--surface);"><p style="font-weight:700; color:var(--text); font-size:15px; margin:0 0 4px;">No study notes uploaded yet</p></div>`;
+      }
+      if (window.SWR && typeof window.SWR.invalidate === 'function') {
+        window.SWR.invalidate(['/api/library', '/api/files', '/api/posts']);
+      }
     }
 
     function createDragHandleElement() {
@@ -10136,12 +10396,18 @@
       } catch (_) {}
 
       orderedFileIds.forEach((id, idx) => {
-        const f = CURRENT_DRAWER_FILES && CURRENT_DRAWER_FILES.find(x => x.id === id);
+        const f = CURRENT_DRAWER_FILES && CURRENT_DRAWER_FILES.find(x => Number(x.id) === Number(id));
         if (f) f.sort_order = idx + 1;
+        const af = ALL_FILES && ALL_FILES.find(x => Number(x.id) === Number(id));
+        if (af) af.sort_order = idx + 1;
       });
 
+      if (window.SWR && typeof window.SWR.invalidate === 'function') {
+        window.SWR.invalidate(['/api/library', '/api/files']);
+      }
+
       try {
-        await fetch('/api/library/files/reorder', {
+        const res = await fetch('/api/library/files/reorder', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -10150,8 +10416,13 @@
             orderedFileIds
           })
         });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          showToast(data.message || 'Could not save note order', 'error');
+        }
       } catch (err) {
         console.warn('Could not persist file order to server:', err);
+        showToast('Could not save note order', 'error');
       }
     }
 
@@ -10203,7 +10474,11 @@
     function initChapterFileReordering(subjectTitle) {
       const containers = document.querySelectorAll('#drawerBody [data-chapter-list]');
       containers.forEach(container => {
-        const chapterKey = container.getAttribute('data-chapter-list') || '';
+        refreshChapterMoveButtons(container);
+        if (container.dataset.reorderBound === '1') return;
+        container.dataset.reorderBound = '1';
+        const getChapterKey = () => container.getAttribute('data-chapter-list') || '';
+        const getSubjectTitle = () => (CURRENT_DRAWER_COURSE && CURRENT_DRAWER_COURSE.title) || subjectTitle;
         let pressTimer = null;
         let activeItem = null;
         let isReordering = false;
@@ -10214,6 +10489,7 @@
         let suppressNextClick = false;
 
         const onPointerDown = (e) => {
+          if (!container.isConnected) return;
           if (e.type === 'mousedown' && e.button !== 0) return;
           const item = e.target.closest('.clean-file-item');
           if (!item || !container.contains(item)) return;
@@ -10256,6 +10532,10 @@
         };
 
         const onPointerMove = (e) => {
+          if (!container.isConnected) {
+            activeItem = null;
+            return;
+          }
           if (!activeItem) return;
           const clientY = e.clientY !== undefined ? e.clientY : (e.touches && e.touches[0] ? e.touches[0].clientY : 0);
           if (!isReordering) {
@@ -10336,7 +10616,7 @@
             refreshChapterMoveButtons(container);
             if (didChangeOrder) {
               const orderedIds = Array.from(container.querySelectorAll('.clean-file-item')).map(el => parseInt(el.dataset.fileId, 10));
-              await persistChapterFileOrder(subjectTitle, chapterKey, orderedIds);
+              await persistChapterFileOrder(getSubjectTitle(), getChapterKey(), orderedIds);
               showToast('Order updated');
             }
             setTimeout(() => { suppressNextClick = false; }, 140);

@@ -98,9 +98,9 @@ body.dark-mode {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  height: 48px;
-  padding: 0 18px 0 12px;
+  gap: 8px;
+  height: 50px;
+  padding: 0 18px 0 8px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: var(--fai-accent);
@@ -138,7 +138,7 @@ body.dark-mode {
 .fai-root.is-open .fai-fab {
   animation: none;
   padding: 0;
-  width: 48px;
+  width: 50px;
   justify-content: center;
 }
 
@@ -162,37 +162,337 @@ body.dark-mode {
   justify-content: center;
 }
 
-/* Cute Blinking Mascot Avatar */
+/* Cute 8-State Animated SVG AI Mascot */
 .fai-fab-mascot {
-  width: 28px;
-  height: 28px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(56, 189, 248, 0.16);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   position: relative;
   flex-shrink: 0;
-  animation: faiMascotBob 3.6s ease-in-out infinite;
+  overflow: visible;
 }
 
 [data-theme="dark"] .fai-fab-mascot,
 html.dark .fai-fab-mascot,
 body.dark-mode .fai-fab-mascot {
-  background: rgba(9, 9, 11, 0.12);
+  background: rgba(2, 132, 199, 0.12);
 }
 
-.fai-eye {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: faiBlink 4.2s ease-in-out infinite;
+.fai-fab-mascot .ai-mascot,
+.fai-avatar .ai-mascot,
+.fai-welcome-badge .ai-mascot {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
-.fai-spark {
+.ai-mascot {
+  --s: var(--anim-speed, 1);
+  overflow: visible;
+}
+.ai-mascot g,
+.ai-mascot rect,
+.ai-mascot circle,
+.ai-mascot path,
+.ai-mascot ellipse,
+.ai-mascot text {
   transform-box: fill-box;
   transform-origin: center;
-  animation: faiSparkle 2.4s ease-in-out infinite;
 }
+.ai-mascot [transform] {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+.ai-mascot .face-layer,
+.ai-mascot .prop-layer {
+  opacity: 0;
+  transform: scale(0.86);
+  transition: opacity 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+  pointer-events: none;
+}
+
+/* Base organic motion */
+.ai-mascot .bot-float {
+  animation: fai-m-float-idle calc(3.6s / var(--s)) cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.ai-mascot .ground-shadow {
+  animation: fai-m-shadow-idle calc(3.6s / var(--s)) cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.ai-mascot .head-group {
+  animation: fai-m-head-sway calc(4.8s / var(--s)) cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.ai-mascot .antenna-group {
+  transform-origin: 50% 100%;
+  animation: fai-m-antenna-bob calc(3.6s / var(--s)) cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.ai-mascot .antenna-orb {
+  animation: fai-m-orb-pulse calc(2.4s / var(--s)) ease-in-out infinite;
+}
+.ai-mascot .chest-core {
+  animation: fai-m-core-breathe calc(2.6s / var(--s)) ease-in-out infinite;
+}
+.ai-mascot .thruster-glow {
+  animation: fai-m-thruster-flicker calc(1.4s / var(--s)) ease-in-out infinite;
+}
+.ai-mascot .hand-left {
+  animation: fai-m-hand-l-idle calc(3.6s / var(--s)) cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.ai-mascot .hand-right {
+  animation: fai-m-hand-r-idle calc(3.6s / var(--s)) cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.ai-mascot .ambient-sparkle-1 { animation: fai-m-twinkle calc(3.2s / var(--s)) ease-in-out infinite 0s; }
+.ai-mascot .ambient-sparkle-2 { animation: fai-m-twinkle calc(3.2s / var(--s)) ease-in-out infinite 1.1s; }
+.ai-mascot .ambient-sparkle-3 { animation: fai-m-twinkle calc(3.2s / var(--s)) ease-in-out infinite 2.1s; }
+
+/* STATE 1: IDLE */
+.ai-mascot.state-idle .eyes-normal,
+.ai-mascot.state-idle .mouth-smile {
+  opacity: 1;
+  transform: scale(1);
+}
+.ai-mascot.state-idle .eyes-normal {
+  animation: fai-m-double-blink calc(4.6s / var(--s)) ease-in-out infinite;
+}
+
+/* STATE 2: WRITING QUESTION */
+.ai-mascot.state-writing-question .eyes-reading,
+.ai-mascot.state-writing-question .mouth-smile,
+.ai-mascot.state-writing-question .prop-writing-question {
+  opacity: 1;
+  transform: scale(1);
+}
+.ai-mascot.state-writing-question .bot-float {
+  animation: fai-m-float-lean calc(2.6s / var(--s)) cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.ai-mascot.state-writing-question .head-group {
+  animation: fai-m-head-read calc(2.4s / var(--s)) ease-in-out infinite;
+}
+.ai-mascot.state-writing-question .read-pupils {
+  animation: fai-m-eyes-scan-text calc(2.2s / var(--s)) ease-in-out infinite;
+}
+.ai-mascot.state-writing-question .hand-right {
+  animation: fai-m-hand-stylus calc(1.1s / var(--s)) ease-in-out infinite;
+}
+.ai-mascot.state-writing-question .stylus-pen {
+  animation: fai-m-stylus-write calc(0.9s / var(--s)) ease-in-out infinite;
+}
+.ai-mascot.state-writing-question .typing-dot-1 { animation: fai-m-dot-bounce calc(1.1s / var(--s)) ease-in-out infinite 0s; }
+.ai-mascot.state-writing-question .typing-dot-2 { animation: fai-m-dot-bounce calc(1.1s / var(--s)) ease-in-out infinite 0.18s; }
+.ai-mascot.state-writing-question .typing-dot-3 { animation: fai-m-dot-bounce calc(1.1s / var(--s)) ease-in-out infinite 0.36s; }
+.ai-mascot.state-writing-question .ear-wave { animation: fai-m-ear-pulse calc(1.4s / var(--s)) ease-out infinite; }
+
+/* STATE 3: THINKING */
+.ai-mascot.state-thinking .eyes-thinking,
+.ai-mascot.state-thinking .mouth-o,
+.ai-mascot.state-thinking .prop-thinking {
+  opacity: 1;
+  transform: scale(1);
+}
+.ai-mascot.state-thinking .bot-float {
+  animation: fai-m-float-think calc(3.2s / var(--s)) cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.ai-mascot.state-thinking .head-group {
+  animation: fai-m-head-think calc(3.2s / var(--s)) ease-in-out infinite;
+}
+.ai-mascot.state-thinking .hand-right {
+  animation: fai-m-hand-chin-tap calc(1.6s / var(--s)) ease-in-out infinite;
+}
+.ai-mascot.state-thinking .antenna-orb {
+  animation: fai-m-orb-fast-pulse calc(0.85s / var(--s)) ease-in-out infinite;
+}
+.ai-mascot.state-thinking .neural-ring-1 {
+  animation: fai-m-orbit-cw calc(4.2s / var(--s)) linear infinite;
+}
+.ai-mascot.state-thinking .neural-ring-2 {
+  animation: fai-m-orbit-ccw calc(5.4s / var(--s)) linear infinite;
+}
+.ai-mascot.state-thinking .visor-scan-beam {
+  opacity: 1;
+  animation: fai-m-scan-sweep calc(1.8s / var(--s)) ease-in-out infinite;
+}
+
+/* STATE 4: GENERATING */
+.ai-mascot.state-generating .eyes-reading,
+.ai-mascot.state-generating .mouth-smile,
+.ai-mascot.state-generating .prop-generating {
+  opacity: 1;
+  transform: scale(1);
+}
+.ai-mascot.state-generating .bot-float {
+  animation: fai-m-float-focus calc(2.0s / var(--s)) ease-in-out infinite;
+}
+.ai-mascot.state-generating .head-group {
+  animation: fai-m-head-focus calc(1.6s / var(--s)) ease-in-out infinite;
+}
+.ai-mascot.state-generating .hand-left {
+  animation: fai-m-hand-type-l calc(0.36s / var(--s)) ease-in-out infinite;
+}
+.ai-mascot.state-generating .hand-right {
+  animation: fai-m-hand-type-r calc(0.36s / var(--s)) ease-in-out infinite 0.18s;
+}
+.ai-mascot.state-generating .key-1 { animation: fai-m-key-flash calc(0.6s / var(--s)) infinite 0s; }
+.ai-mascot.state-generating .key-2 { animation: fai-m-key-flash calc(0.6s / var(--s)) infinite 0.15s; }
+.ai-mascot.state-generating .key-3 { animation: fai-m-key-flash calc(0.6s / var(--s)) infinite 0.3s; }
+.ai-mascot.state-generating .key-4 { animation: fai-m-key-flash calc(0.6s / var(--s)) infinite 0.45s; }
+.ai-mascot.state-generating .code-spark-1 { animation: fai-m-spark-rise calc(1.3s / var(--s)) ease-out infinite 0s; }
+.ai-mascot.state-generating .code-spark-2 { animation: fai-m-spark-rise calc(1.3s / var(--s)) ease-out infinite 0.45s; }
+.ai-mascot.state-generating .code-spark-3 { animation: fai-m-spark-rise calc(1.3s / var(--s)) ease-out infinite 0.9s; }
+
+/* STATE 5: ANSWERING */
+.ai-mascot.state-answering .eyes-normal,
+.ai-mascot.state-answering .mouth-eq,
+.ai-mascot.state-answering .prop-answering {
+  opacity: 1;
+  transform: scale(1);
+}
+.ai-mascot.state-answering .bot-float {
+  animation: fai-m-float-talk calc(1.8s / var(--s)) cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+.ai-mascot.state-answering .hand-left {
+  animation: fai-m-hand-present-l calc(1.6s / var(--s)) ease-in-out infinite;
+}
+.ai-mascot.state-answering .hand-right {
+  animation: fai-m-hand-present-r calc(1.6s / var(--s)) ease-in-out infinite 0.2s;
+}
+.ai-mascot.state-answering .eq-1 { animation: fai-m-eq-bar calc(0.55s / var(--s)) ease-in-out infinite 0s; }
+.ai-mascot.state-answering .eq-2 { animation: fai-m-eq-bar calc(0.55s / var(--s)) ease-in-out infinite 0.12s; }
+.ai-mascot.state-answering .eq-3 { animation: fai-m-eq-bar calc(0.55s / var(--s)) ease-in-out infinite 0.24s; }
+.ai-mascot.state-answering .eq-4 { animation: fai-m-eq-bar calc(0.55s / var(--s)) ease-in-out infinite 0.15s; }
+.ai-mascot.state-answering .eq-5 { animation: fai-m-eq-bar calc(0.55s / var(--s)) ease-in-out infinite 0.05s; }
+.ai-mascot.state-answering .voice-wave-1 { animation: fai-m-wave-expand calc(1.5s / var(--s)) ease-out infinite 0s; }
+.ai-mascot.state-answering .voice-wave-2 { animation: fai-m-wave-expand calc(1.5s / var(--s)) ease-out infinite 0.5s; }
+.ai-mascot.state-answering .answer-card { animation: fai-m-card-float calc(2.2s / var(--s)) ease-in-out infinite; }
+
+/* STATE 6: SUCCESS */
+.ai-mascot.state-success .eyes-happy,
+.ai-mascot.state-success .mouth-smile,
+.ai-mascot.state-success .prop-success {
+  opacity: 1;
+  transform: scale(1);
+}
+.ai-mascot.state-success .bot-float {
+  animation: fai-m-float-cheer calc(1.1s / var(--s)) cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+.ai-mascot.state-success .ground-shadow {
+  animation: fai-m-shadow-cheer calc(1.1s / var(--s)) ease-in-out infinite;
+}
+.ai-mascot.state-success .hand-left {
+  animation: fai-m-hand-cheer-l calc(0.75s / var(--s)) cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+.ai-mascot.state-success .hand-right {
+  animation: fai-m-hand-cheer-r calc(0.75s / var(--s)) cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+.ai-mascot.state-success .success-badge {
+  animation: fai-m-badge-pop calc(1.4s / var(--s)) cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+.ai-mascot.state-success .confetti-1 { animation: fai-m-confetti-pop calc(1.4s / var(--s)) ease-out infinite 0s; }
+.ai-mascot.state-success .confetti-2 { animation: fai-m-confetti-pop calc(1.4s / var(--s)) ease-out infinite 0.3s; }
+.ai-mascot.state-success .confetti-3 { animation: fai-m-confetti-pop calc(1.4s / var(--s)) ease-out infinite 0.6s; }
+
+/* STATE 7: CONFUSED / ERROR */
+.ai-mascot.state-confused .eyes-confused,
+.ai-mascot.state-confused .mouth-wavy,
+.ai-mascot.state-confused .prop-confused {
+  opacity: 1;
+  transform: scale(1);
+}
+.ai-mascot.state-confused .head-group {
+  animation: fai-m-head-wobble calc(1.8s / var(--s)) ease-in-out infinite;
+}
+.ai-mascot.state-confused .chest-core {
+  fill: #f59e0b;
+  animation: fai-m-orb-fast-pulse calc(0.9s / var(--s)) ease-in-out infinite;
+}
+.ai-mascot.state-confused .sweat-drop {
+  animation: fai-m-sweat-fall calc(1.6s / var(--s)) ease-in infinite;
+}
+.ai-mascot.state-confused .glyph-q {
+  animation: fai-m-glyph-bob calc(1.8s / var(--s)) ease-in-out infinite;
+}
+
+/* STATE 8: SLEEPING */
+.ai-mascot.state-sleeping .eyes-sleeping,
+.ai-mascot.state-sleeping .mouth-sleep,
+.ai-mascot.state-sleeping .prop-sleeping {
+  opacity: 1;
+  transform: scale(1);
+}
+.ai-mascot.state-sleeping .bot-float {
+  animation: fai-m-float-sleep calc(5.2s / var(--s)) ease-in-out infinite;
+}
+.ai-mascot.state-sleeping .head-group {
+  transform: translateY(4px) rotate(4deg);
+}
+.ai-mascot.state-sleeping .hand-left {
+  transform: translate(12px, 6px) rotate(-14deg);
+  animation: none;
+}
+.ai-mascot.state-sleeping .hand-right {
+  transform: translate(-12px, 6px) rotate(14deg);
+  animation: none;
+}
+.ai-mascot.state-sleeping .antenna-orb,
+.ai-mascot.state-sleeping .chest-core {
+  opacity: 0.45;
+  animation: fai-m-core-breathe calc(4.8s / var(--s)) ease-in-out infinite;
+}
+.ai-mascot.state-sleeping .zzz-1 { animation: fai-m-zzz-rise calc(3.2s / var(--s)) ease-out infinite 0s; }
+.ai-mascot.state-sleeping .zzz-2 { animation: fai-m-zzz-rise calc(3.2s / var(--s)) ease-out infinite 1.05s; }
+.ai-mascot.state-sleeping .zzz-3 { animation: fai-m-zzz-rise calc(3.2s / var(--s)) ease-out infinite 2.1s; }
+
+/* MASCOT KEYFRAMES */
+@keyframes fai-m-float-idle { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-10px); } }
+@keyframes fai-m-shadow-idle { 0%, 100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(0.84); opacity: 0.55; } }
+@keyframes fai-m-head-sway { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
+@keyframes fai-m-antenna-bob { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+@keyframes fai-m-orb-pulse { 0%, 100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(1.16); opacity: 1; } }
+@keyframes fai-m-orb-fast-pulse { 0%, 100% { transform: scale(0.92); opacity: 0.7; } 50% { transform: scale(1.28); opacity: 1; } }
+@keyframes fai-m-core-breathe { 0%, 100% { transform: scale(0.95); opacity: 0.85; } 50% { transform: scale(1.12); opacity: 1; } }
+@keyframes fai-m-thruster-flicker { 0%, 100% { transform: scaleY(0.9) scaleX(0.95); opacity: 0.55; } 50% { transform: scaleY(1.18) scaleX(1.05); opacity: 0.85; } }
+@keyframes fai-m-hand-l-idle { 0%, 100% { transform: translateY(0px) rotate(6deg); } 50% { transform: translateY(-6px) rotate(12deg); } }
+@keyframes fai-m-hand-r-idle { 0%, 100% { transform: translateY(0px) rotate(-6deg); } 50% { transform: translateY(-6px) rotate(-12deg); } }
+@keyframes fai-m-double-blink { 0%, 42%, 48%, 52%, 58%, 100% { transform: scaleY(1); } 45%, 55% { transform: scaleY(0.06); } }
+@keyframes fai-m-twinkle { 0%, 100% { transform: scale(0.55) rotate(0deg); opacity: 0.3; } 50% { transform: scale(1.15) rotate(20deg); opacity: 0.95; } }
+@keyframes fai-m-float-lean { 0%, 100% { transform: translateY(-2px) scale(1.02); } 50% { transform: translateY(-8px) scale(1.03); } }
+@keyframes fai-m-head-read { 0%, 100% { transform: rotate(-4deg) translateY(2px); } 50% { transform: rotate(2deg) translateY(0px); } }
+@keyframes fai-m-eyes-scan-text { 0%, 100% { transform: translateX(-5px); } 45%, 55% { transform: translateX(5px); } }
+@keyframes fai-m-hand-stylus { 0%, 100% { transform: translate(-6px, -16px) rotate(-25deg); } 50% { transform: translate(2px, -22px) rotate(-14deg); } }
+@keyframes fai-m-stylus-write { 0%, 100% { transform: translate(0px, 0px) rotate(-6deg); } 50% { transform: translate(6px, -4px) rotate(4deg); } }
+@keyframes fai-m-dot-bounce { 0%, 100% { transform: translateY(0px); opacity: 0.45; } 50% { transform: translateY(-4px); opacity: 1; } }
+@keyframes fai-m-ear-pulse { 0% { transform: scale(0.8); opacity: 0.9; } 100% { transform: scale(1.45); opacity: 0; } }
+@keyframes fai-m-float-think { 0%, 100% { transform: translateY(-4px); } 50% { transform: translateY(-14px); } }
+@keyframes fai-m-head-think { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(4deg); } }
+@keyframes fai-m-hand-chin-tap { 0%, 100% { transform: translate(-26px, -24px) rotate(-42deg); } 50% { transform: translate(-28px, -28px) rotate(-48deg); } }
+@keyframes fai-m-orbit-cw { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes fai-m-orbit-ccw { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+@keyframes fai-m-scan-sweep { 0% { transform: translateX(-75px); opacity: 0.2; } 50% { opacity: 0.85; } 100% { transform: translateX(75px); opacity: 0.2; } }
+@keyframes fai-m-float-focus { 0%, 100% { transform: translateY(-3px); } 50% { transform: translateY(-7px); } }
+@keyframes fai-m-head-focus { 0%, 100% { transform: translateY(3px) rotate(-1.5deg); } 50% { transform: translateY(5px) rotate(1.5deg); } }
+@keyframes fai-m-hand-type-l { 0%, 100% { transform: translate(22px, 6px) rotate(-18deg); } 50% { transform: translate(26px, 14px) rotate(-8deg); } }
+@keyframes fai-m-hand-type-r { 0%, 100% { transform: translate(-22px, 6px) rotate(18deg); } 50% { transform: translate(-26px, 14px) rotate(8deg); } }
+@keyframes fai-m-key-flash { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+@keyframes fai-m-spark-rise { 0% { transform: translateY(10px) scale(0.6); opacity: 0; } 35% { opacity: 1; } 100% { transform: translateY(-28px) scale(1.1); opacity: 0; } }
+@keyframes fai-m-float-talk { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-10px); } }
+@keyframes fai-m-hand-present-l { 0%, 100% { transform: translate(-6px, -10px) rotate(22deg); } 50% { transform: translate(-12px, -18px) rotate(36deg); } }
+@keyframes fai-m-hand-present-r { 0%, 100% { transform: translate(6px, -10px) rotate(-22deg); } 50% { transform: translate(12px, -18px) rotate(-36deg); } }
+@keyframes fai-m-eq-bar { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1.25); } }
+@keyframes fai-m-wave-expand { 0% { transform: scale(0.85); opacity: 0.85; } 100% { transform: scale(1.35); opacity: 0; } }
+@keyframes fai-m-card-float { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-8px); } }
+@keyframes fai-m-float-cheer { 0%, 100% { transform: translateY(0px) scale(1); } 50% { transform: translateY(-16px) scale(1.03); } }
+@keyframes fai-m-shadow-cheer { 0%, 100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(0.74); opacity: 0.4; } }
+@keyframes fai-m-hand-cheer-l { 0%, 100% { transform: translate(-8px, -26px) rotate(42deg); } 50% { transform: translate(-12px, -38px) rotate(58deg); } }
+@keyframes fai-m-hand-cheer-r { 0%, 100% { transform: translate(8px, -26px) rotate(-42deg); } 50% { transform: translate(12px, -38px) rotate(-58deg); } }
+@keyframes fai-m-badge-pop { 0%, 100% { transform: scale(0.95); } 50% { transform: scale(1.1); } }
+@keyframes fai-m-confetti-pop { 0% { transform: translateY(8px) scale(0.5) rotate(0deg); opacity: 0; } 40% { opacity: 1; } 100% { transform: translateY(-22px) scale(1.1) rotate(45deg); opacity: 0; } }
+@keyframes fai-m-head-wobble { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+@keyframes fai-m-sweat-fall { 0% { transform: translateY(-4px) scale(0.7); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(14px) scale(1); opacity: 0; } }
+@keyframes fai-m-glyph-bob { 0%, 100% { transform: translateY(0px) rotate(-6deg); } 50% { transform: translateY(-8px) rotate(6deg); } }
+@keyframes fai-m-float-sleep { 0%, 100% { transform: translateY(6px); } 50% { transform: translateY(-2px); } }
+@keyframes fai-m-zzz-rise { 0% { transform: translate(0px, 8px) scale(0.6); opacity: 0; } 30% { opacity: 0.95; } 100% { transform: translate(14px, -34px) scale(1.15); opacity: 0; } }
 
 /* Pop-up Floating Chat Box */
 .fai-panel {
@@ -249,15 +549,16 @@ body.dark-mode .fai-fab-mascot {
 }
 
 .fai-avatar {
-  width: 34px;
-  height: 34px;
-  border-radius: 12px;
-  background: var(--fai-accent);
-  color: var(--fai-accent-text);
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.24);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  overflow: visible;
 }
 
 .fai-head-text {
@@ -333,16 +634,13 @@ body.dark-mode .fai-fab-mascot {
 }
 
 .fai-welcome-badge {
-  width: 48px;
-  height: 48px;
-  border-radius: 16px;
-  margin: 0 auto 10px;
-  background: var(--fai-accent);
-  color: var(--fai-accent-text);
+  width: 124px;
+  height: 124px;
+  margin: 0 auto 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: faiFloat 3.4s ease-in-out infinite;
+  overflow: visible;
 }
 
 .fai-welcome h4 {
@@ -629,7 +927,9 @@ body.dark-mode .fai-msg.error {
   .fai-spark,
   .fai-welcome-badge,
   .fai-msg,
-  .fai-typing span {
+  .fai-typing span,
+  .ai-mascot,
+  .ai-mascot * {
     animation: none !important;
   }
   .fai-root,

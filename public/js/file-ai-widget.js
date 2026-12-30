@@ -5,16 +5,248 @@
 (function (root) {
   'use strict';
 
-  const MASCOT_SVG = `
-    <svg viewBox="0 0 28 28" width="22" height="22" fill="none" aria-hidden="true">
-      <rect x="4" y="7" width="20" height="15" rx="7.5" stroke="currentColor" stroke-width="2"/>
-      <line x1="14" y1="3" x2="14" y2="7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-      <circle class="fai-spark" cx="14" cy="2.6" r="1.6" fill="currentColor"/>
-      <circle class="fai-eye" cx="10.5" cy="14" r="1.5" fill="currentColor"/>
-      <circle class="fai-eye" cx="17.5" cy="14" r="1.5" fill="currentColor"/>
-      <path d="M11.6 17.5c.7.9 1.5 1.3 2.4 1.3s1.7-.4 2.4-1.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-    </svg>
-  `;
+  const MASCOT_STATES = new Set([
+    'idle',
+    'writing-question',
+    'thinking',
+    'generating',
+    'answering',
+    'success',
+    'confused',
+    'sleeping'
+  ]);
+
+  const STATE_SUBTITLES = {
+    'writing-question': 'Reading your question…',
+    thinking: 'Thinking…',
+    generating: 'Generating answer…',
+    answering: 'Answering…',
+    success: 'All done!',
+    confused: 'Hmm, something went wrong',
+    sleeping: 'Sleeping… tap to wake'
+  };
+
+  function buildMascotSvg(prefix, svgIdAttr = '') {
+    const p = `${prefix}-`;
+    const idAttr = svgIdAttr ? ` id="${svgIdAttr}"` : '';
+    return `<svg${idAttr} class="ai-mascot state-idle" data-fai-mascot xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="100%" height="100%" role="img" aria-label="Cute Animated AI Mascot" style="--anim-speed:1.00; --shell-top:#ffffff; --shell-bot:#e0f2fe; --shell-stroke:#93c5fd; --accent-1:#38bdf8; --accent-2:#0284c7; --glow:#7dd3fc; --visor-top:#1e293b; --visor-bot:#0f172a; --blush:#fb7185; --sparkle-1:#38bdf8; --sparkle-2:#818cf8;">
+  <defs>
+    <linearGradient id="${p}shell-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="var(--shell-top)" />
+      <stop offset="100%" stop-color="var(--shell-bot)" />
+    </linearGradient>
+    <linearGradient id="${p}accent-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="var(--accent-1)" />
+      <stop offset="100%" stop-color="var(--accent-2)" />
+    </linearGradient>
+    <linearGradient id="${p}visor-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="var(--visor-top)" />
+      <stop offset="100%" stop-color="var(--visor-bot)" />
+    </linearGradient>
+    <linearGradient id="${p}holo-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="var(--accent-1)" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="var(--accent-2)" stop-opacity="0.12" />
+    </linearGradient>
+    <radialGradient id="${p}shadow-grad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0f172a" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="${p}aura-grad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="var(--glow)" stop-opacity="0.35" />
+      <stop offset="70%" stop-color="var(--accent-1)" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="var(--accent-1)" stop-opacity="0" />
+    </radialGradient>
+    <filter id="${p}neon-glow" x="-35%" y="-35%" width="170%" height="170%">
+      <feGaussianBlur stdDeviation="2.8" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <clipPath id="${p}visor-clip">
+      <rect x="97" y="102" width="126" height="78" rx="34" />
+    </clipPath>
+  </defs>
+  <g>
+    <ellipse class="ground-shadow" cx="160" cy="286" rx="58" ry="13" fill="url(#${p}shadow-grad)" />
+  </g>
+  <g>
+    <circle cx="160" cy="155" r="110" fill="url(#${p}aura-grad)" />
+    <g class="ambient-sparkle-1">
+      <path d="M52 84 L55 92 L63 95 L55 98 L52 106 L49 98 L41 95 L49 92 Z" fill="var(--sparkle-1)" />
+    </g>
+    <g class="ambient-sparkle-2">
+      <path d="M268 96 L271 104 L279 107 L271 110 L268 118 L265 110 L257 107 L265 104 Z" fill="var(--sparkle-2)" />
+    </g>
+    <g class="ambient-sparkle-3">
+      <circle cx="66" cy="210" r="3.5" fill="var(--sparkle-2)" />
+    </g>
+  </g>
+  <g class="bot-float">
+    <g class="thruster-glow">
+      <ellipse cx="160" cy="252" rx="18" ry="7" fill="var(--accent-1)" opacity="0.45" filter="url(#${p}neon-glow)" />
+      <ellipse cx="160" cy="250" rx="9" ry="4" fill="#ffffff" opacity="0.85" />
+    </g>
+    <g>
+      <rect x="114" y="186" width="92" height="62" rx="31" fill="url(#${p}shell-grad)" stroke="var(--shell-stroke)" stroke-width="2.5" />
+      <circle cx="160" cy="217" r="13" fill="var(--visor-bot)" opacity="0.85" />
+      <circle class="chest-core" cx="160" cy="217" r="8.5" fill="url(#${p}accent-grad)" filter="url(#${p}neon-glow)" />
+      <circle cx="157.5" cy="214.5" r="2.6" fill="#ffffff" opacity="0.9" />
+    </g>
+    <g class="head-group">
+      <g class="antenna-group">
+        <path d="M160 86 L160 58" stroke="var(--shell-stroke)" stroke-width="5.5" stroke-linecap="round" />
+        <g class="antenna-orb">
+          <circle cx="160" cy="48" r="11" fill="url(#${p}accent-grad)" filter="url(#${p}neon-glow)" />
+          <circle cx="156.5" cy="44.5" r="3.2" fill="#ffffff" opacity="0.9" />
+        </g>
+      </g>
+      <g>
+        <rect x="70" y="116" width="18" height="44" rx="9" fill="url(#${p}accent-grad)" />
+        <rect x="74" y="126" width="4" height="24" rx="2" fill="#ffffff" opacity="0.45" />
+        <rect x="232" y="116" width="18" height="44" rx="9" fill="url(#${p}accent-grad)" />
+        <rect x="242" y="126" width="4" height="24" rx="2" fill="#ffffff" opacity="0.45" />
+      </g>
+      <rect x="84" y="84" width="152" height="112" rx="50" fill="url(#${p}shell-grad)" stroke="var(--shell-stroke)" stroke-width="2.5" />
+      <path d="M118 94 Q160 88 202 94" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" opacity="0.85" />
+      <rect x="97" y="102" width="126" height="78" rx="34" fill="url(#${p}visor-grad)" />
+      <path d="M116 106 L144 106 L124 134 L104 134 Z" fill="#ffffff" opacity="0.07" />
+      <g clip-path="url(#${p}visor-clip)">
+        <rect class="visor-scan-beam" x="150" y="100" width="18" height="84" fill="var(--accent-1)" opacity="0" filter="url(#${p}neon-glow)" />
+      </g>
+      <g class="blush-group">
+        <ellipse cx="112" cy="154" rx="8.5" ry="4.5" fill="var(--blush)" opacity="0.55" />
+        <ellipse cx="208" cy="154" rx="8.5" ry="4.5" fill="var(--blush)" opacity="0.55" />
+      </g>
+      <g class="face-layer eyes-normal" filter="url(#${p}neon-glow)">
+        <rect x="122" y="122" width="18" height="25" rx="9" fill="var(--accent-1)" />
+        <circle cx="127" cy="129" r="3.4" fill="#ffffff" opacity="0.95" />
+        <rect x="180" y="122" width="18" height="25" rx="9" fill="var(--accent-1)" />
+        <circle cx="185" cy="129" r="3.4" fill="#ffffff" opacity="0.95" />
+      </g>
+      <g class="face-layer eyes-reading" filter="url(#${p}neon-glow)">
+        <g class="read-pupils">
+          <rect x="122" y="126" width="18" height="19" rx="8" fill="var(--accent-1)" />
+          <circle cx="128" cy="132" r="3" fill="#ffffff" />
+          <rect x="180" y="126" width="18" height="19" rx="8" fill="var(--accent-1)" />
+          <circle cx="186" cy="132" r="3" fill="#ffffff" />
+        </g>
+      </g>
+      <g class="face-layer eyes-thinking" filter="url(#${p}neon-glow)">
+        <circle cx="132" cy="130" r="9.5" fill="var(--accent-1)" />
+        <circle cx="135" cy="126" r="3" fill="#ffffff" />
+        <circle cx="190" cy="130" r="9.5" fill="var(--accent-1)" />
+        <circle cx="193" cy="126" r="3" fill="#ffffff" />
+      </g>
+      <g class="face-layer eyes-happy" filter="url(#${p}neon-glow)">
+        <path d="M119 138 Q131 122 143 138" fill="none" stroke="var(--accent-1)" stroke-width="5" stroke-linecap="round" />
+        <path d="M177 138 Q189 122 201 138" fill="none" stroke="var(--accent-1)" stroke-width="5" stroke-linecap="round" />
+      </g>
+      <g class="face-layer eyes-confused" filter="url(#${p}neon-glow)">
+        <circle cx="131" cy="134" r="11" fill="var(--accent-1)" />
+        <circle cx="134" cy="130" r="3.5" fill="#ffffff" />
+        <rect x="180" y="131" width="18" height="8" rx="4" fill="var(--accent-1)" />
+      </g>
+      <g class="face-layer eyes-sleeping">
+        <path d="M120 136 Q131 144 142 136" fill="none" stroke="var(--accent-1)" stroke-width="4" stroke-linecap="round" opacity="0.85" />
+        <path d="M178 136 Q189 144 200 136" fill="none" stroke="var(--accent-1)" stroke-width="4" stroke-linecap="round" opacity="0.85" />
+      </g>
+      <g class="face-layer mouth-smile" filter="url(#${p}neon-glow)">
+        <path d="M148 156 Q160 166 172 156" fill="none" stroke="var(--accent-1)" stroke-width="3.8" stroke-linecap="round" />
+      </g>
+      <g class="face-layer mouth-eq" filter="url(#${p}neon-glow)">
+        <rect class="eq-1" x="142" y="152" width="4" height="14" rx="2" fill="var(--accent-1)" />
+        <rect class="eq-2" x="150" y="149" width="4" height="20" rx="2" fill="var(--accent-1)" />
+        <rect class="eq-3" x="158" y="147" width="4" height="24" rx="2" fill="#ffffff" />
+        <rect class="eq-4" x="166" y="149" width="4" height="20" rx="2" fill="var(--accent-1)" />
+        <rect class="eq-5" x="174" y="152" width="4" height="14" rx="2" fill="var(--accent-1)" />
+      </g>
+      <g class="face-layer mouth-o" filter="url(#${p}neon-glow)">
+        <circle cx="160" cy="158" r="5" fill="none" stroke="var(--accent-1)" stroke-width="3.2" />
+      </g>
+      <g class="face-layer mouth-wavy" filter="url(#${p}neon-glow)">
+        <path d="M147 159 Q153 154 160 159 T173 159" fill="none" stroke="var(--accent-1)" stroke-width="3.4" stroke-linecap="round" />
+      </g>
+      <g class="face-layer mouth-sleep">
+        <path d="M155 158 Q160 162 165 158" fill="none" stroke="var(--accent-1)" stroke-width="3" stroke-linecap="round" opacity="0.75" />
+      </g>
+    </g>
+    <g>
+      <g class="hand-left">
+        <rect x="74" y="192" width="24" height="38" rx="12" fill="url(#${p}shell-grad)" stroke="var(--shell-stroke)" stroke-width="2.5" />
+        <circle cx="86" cy="204" r="3" fill="var(--accent-1)" opacity="0.7" />
+      </g>
+      <g class="hand-right">
+        <rect x="222" y="192" width="24" height="38" rx="12" fill="url(#${p}shell-grad)" stroke="var(--shell-stroke)" stroke-width="2.5" />
+        <circle cx="234" cy="204" r="3" fill="var(--accent-1)" opacity="0.7" />
+      </g>
+    </g>
+  </g>
+  <g>
+    <g class="prop-layer prop-writing-question">
+      <path class="ear-wave" d="M62 126 Q54 138 62 150" fill="none" stroke="var(--accent-1)" stroke-width="2.5" stroke-linecap="round" />
+      <rect x="218" y="42" width="70" height="36" rx="14" fill="url(#${p}holo-grad)" stroke="var(--accent-1)" stroke-width="2" />
+      <circle class="typing-dot-1" cx="238" cy="60" r="4" fill="var(--accent-1)" filter="url(#${p}neon-glow)" />
+      <circle class="typing-dot-2" cx="253" cy="60" r="4" fill="var(--accent-1)" filter="url(#${p}neon-glow)" />
+      <circle class="typing-dot-3" cx="268" cy="60" r="4" fill="var(--accent-1)" filter="url(#${p}neon-glow)" />
+      <g class="stylus-pen">
+        <rect x="242" y="162" width="8" height="34" rx="4" fill="url(#${p}accent-grad)" transform="rotate(32 246 179)" filter="url(#${p}neon-glow)" />
+        <circle cx="236" cy="194" r="2.5" fill="#ffffff" />
+      </g>
+    </g>
+    <g class="prop-layer prop-thinking">
+      <g class="neural-ring-1">
+        <ellipse cx="160" cy="48" rx="42" ry="13" fill="none" stroke="var(--accent-1)" stroke-width="2" stroke-dasharray="14 8" opacity="0.85" />
+        <circle cx="202" cy="48" r="4" fill="var(--sparkle-1)" filter="url(#${p}neon-glow)" />
+      </g>
+      <g class="neural-ring-2">
+        <ellipse cx="160" cy="48" rx="30" ry="9" fill="none" stroke="var(--sparkle-2)" stroke-width="1.8" stroke-dasharray="8 6" opacity="0.8" />
+        <circle cx="130" cy="48" r="3.5" fill="var(--sparkle-2)" filter="url(#${p}neon-glow)" />
+      </g>
+    </g>
+    <g class="prop-layer prop-generating">
+      <path d="M98 228 L222 228 L236 260 L84 260 Z" fill="url(#${p}holo-grad)" stroke="var(--accent-1)" stroke-width="2" />
+      <rect class="key-1" x="108" y="236" width="18" height="6" rx="3" fill="var(--accent-1)" />
+      <rect class="key-2" x="132" y="236" width="22" height="6" rx="3" fill="#ffffff" />
+      <rect class="key-3" x="160" y="236" width="22" height="6" rx="3" fill="var(--accent-1)" />
+      <rect class="key-4" x="188" y="236" width="18" height="6" rx="3" fill="var(--sparkle-2)" />
+      <rect class="key-2" x="116" y="247" width="88" height="6" rx="3" fill="var(--accent-1)" opacity="0.8" />
+      <rect class="code-spark-1" x="116" y="212" width="14" height="4" rx="2" fill="var(--accent-1)" filter="url(#${p}neon-glow)" />
+      <rect class="code-spark-2" x="156" y="206" width="18" height="4" rx="2" fill="#ffffff" filter="url(#${p}neon-glow)" />
+      <rect class="code-spark-3" x="192" y="214" width="12" height="4" rx="2" fill="var(--sparkle-2)" filter="url(#${p}neon-glow)" />
+    </g>
+    <g class="prop-layer prop-answering">
+      <path class="voice-wave-1" d="M254 118 Q272 138 254 158" fill="none" stroke="var(--accent-1)" stroke-width="3" stroke-linecap="round" />
+      <path class="voice-wave-2" d="M266 110 Q288 138 266 166" fill="none" stroke="var(--sparkle-2)" stroke-width="2.5" stroke-linecap="round" />
+      <g class="answer-card">
+        <rect x="26" y="76" width="56" height="42" rx="12" fill="url(#${p}holo-grad)" stroke="var(--accent-1)" stroke-width="2" />
+        <rect x="36" y="88" width="32" height="4" rx="2" fill="var(--accent-1)" />
+        <rect x="36" y="97" width="24" height="4" rx="2" fill="#ffffff" opacity="0.85" />
+        <rect x="36" y="106" width="36" height="4" rx="2" fill="var(--sparkle-2)" />
+      </g>
+    </g>
+    <g class="prop-layer prop-success">
+      <g class="success-badge">
+        <circle cx="248" cy="68" r="20" fill="#10b981" filter="url(#${p}neon-glow)" />
+        <path d="M239 68 L245 74 L258 61" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+      <path class="confetti-1" d="M72 64 L76 72 L84 76 L76 80 L72 88 L68 80 L60 76 L68 72 Z" fill="#fbbf24" />
+      <circle class="confetti-2" cx="256" cy="140" r="5" fill="var(--accent-1)" />
+      <rect class="confetti-3" x="54" y="130" width="9" height="9" rx="2" fill="#ec4899" />
+    </g>
+    <g class="prop-layer prop-confused">
+      <text class="glyph-q" x="242" y="84" font-family="Inter, sans-serif" font-weight="800" font-size="34" fill="#f59e0b" filter="url(#${p}neon-glow)">?</text>
+      <text class="glyph-q" x="54" y="96" font-family="Inter, sans-serif" font-weight="800" font-size="26" fill="var(--accent-1)" opacity="0.85">!</text>
+      <path class="sweat-drop" d="M214 102 Q220 112 220 116 A6 6 0 1 1 208 116 Q208 112 214 102 Z" fill="#38bdf8" />
+    </g>
+    <g class="prop-layer prop-sleeping">
+      <text class="zzz-1" x="224" y="94" font-family="Inter, sans-serif" font-weight="800" font-size="24" fill="var(--accent-1)">Z</text>
+      <text class="zzz-2" x="242" y="76" font-family="Inter, sans-serif" font-weight="700" font-size="18" fill="var(--sparkle-2)">z</text>
+      <text class="zzz-3" x="256" y="60" font-family="Inter, sans-serif" font-weight="700" font-size="14" fill="var(--accent-1)">z</text>
+    </g>
+  </g>
+</svg>`;
+  }
 
   const KATEX_CSS_URL = 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css';
   const KATEX_JS_URL = 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js';
@@ -240,7 +472,7 @@
       <div class="fai-panel" id="fileAiPanel" role="dialog" aria-label="Ask AI about this file">
         <div class="fai-panel-head">
           <div class="fai-head-left">
-            <div class="fai-avatar">${MASCOT_SVG}</div>
+            <div class="fai-avatar">${buildMascotSvg('fai-hdr', 'ai-mascot-svg')}</div>
             <div class="fai-head-text">
               <p class="fai-title">Ask PDF AI</p>
               <p class="fai-subtitle" id="fileAiDocLabel">Ready to help with this note</p>
@@ -264,7 +496,7 @@
         </form>
       </div>
       <button type="button" class="fai-fab" id="fileAiFab" aria-expanded="false" aria-controls="fileAiPanel" title="Ask AI about this PDF">
-        <span class="fai-fab-mascot">${MASCOT_SVG}</span>
+        <span class="fai-fab-mascot">${buildMascotSvg('fai-fab')}</span>
         <span class="fai-fab-label">Ask AI</span>
         <span class="fai-fab-close-icon">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -292,14 +524,73 @@
       isOpen: false,
       isBusy: false,
       history: [],
-      abortCtrl: null
+      abortCtrl: null,
+      mascotState: 'idle',
+      revertTimer: null,
+      sleepTimer: null,
+      answerTimer: null
     };
+
+    function updateSubtitleForState() {
+      const label = STATE_SUBTITLES[state.mascotState];
+      if (label) {
+        els.docLabel.textContent = label;
+      } else {
+        els.docLabel.textContent = state.file ? state.file.title : 'Ready to help with this note';
+      }
+    }
+
+    function clearTimer(key) {
+      if (state[key]) {
+        clearTimeout(state[key]);
+        state[key] = null;
+      }
+    }
+
+    function scheduleSleep() {
+      clearTimer('sleepTimer');
+      if (state.isBusy || state.mascotState === 'writing-question' || state.mascotState === 'confused') return;
+      state.sleepTimer = setTimeout(() => {
+        if (!state.isBusy && !els.input.value.trim()) {
+          setMascotState('sleeping');
+        }
+      }, 35000);
+    }
+
+    function setMascotState(nextState, { autoRevertMs = 0 } = {}) {
+      const safeState = MASCOT_STATES.has(nextState) ? nextState : 'idle';
+      state.mascotState = safeState;
+      clearTimer('revertTimer');
+      els.root.querySelectorAll('[data-fai-mascot]').forEach((svg) => {
+        svg.className.baseVal = `ai-mascot state-${safeState}`;
+      });
+      updateSubtitleForState();
+      if (autoRevertMs > 0) {
+        state.revertTimer = setTimeout(() => {
+          if (state.isBusy) return;
+          setMascotState(els.input.value.trim() ? 'writing-question' : 'idle');
+        }, autoRevertMs);
+      }
+      if (safeState === 'idle') {
+        scheduleSleep();
+      } else if (safeState !== 'sleeping') {
+        clearTimer('sleepTimer');
+      }
+    }
+
+    function wakeFromSleep() {
+      if (state.mascotState === 'sleeping') {
+        setMascotState(els.input.value.trim() ? 'writing-question' : 'idle');
+      } else if (state.mascotState === 'idle') {
+        scheduleSleep();
+      }
+    }
 
     function renderWelcome() {
       const title = state.file ? (state.file.title || state.file.originalName || 'this PDF') : 'this PDF';
       els.messages.innerHTML = `
         <div class="fai-welcome">
-          <div class="fai-welcome-badge">${MASCOT_SVG}</div>
+          <div class="fai-welcome-badge">${buildMascotSvg('fai-hero')}</div>
           <h4>Hi! Ask me anything</h4>
           <p>I can summarize, explain concepts, or quiz you from <strong>${escapeHtml(title)}</strong>.</p>
           <div class="fai-chips">
@@ -310,6 +601,8 @@
           </div>
         </div>
       `;
+      const heroSvg = els.messages.querySelector('[data-fai-mascot]');
+      if (heroSvg) heroSvg.className.baseVal = `ai-mascot state-${state.mascotState}`;
       els.messages.querySelectorAll('.fai-chip').forEach(btn => {
         btn.addEventListener('click', () => {
           const q = btn.getAttribute('data-q');
@@ -351,12 +644,15 @@
       els.root.classList.toggle('is-open', state.isOpen);
       els.fab.setAttribute('aria-expanded', state.isOpen ? 'true' : 'false');
       if (state.isOpen) {
+        wakeFromSleep();
         ensureKatexLoaded().then((loaded) => {
           if (loaded) rerenderAssistantMessages();
         });
         setTimeout(() => {
           try { els.input.focus(); } catch (_) {}
         }, 220);
+      } else if (!state.isBusy) {
+        scheduleSleep();
       }
     }
 
@@ -381,6 +677,7 @@
         }
         state.isBusy = false;
         els.sendBtn.disabled = false;
+        clearTimer('answerTimer');
         state.history = [];
         state.file = nextId ? {
           id: nextId,
@@ -389,11 +686,11 @@
           subject: fileMeta.subject || '',
           chapter: fileMeta.chapter || ''
         } : null;
-        els.docLabel.textContent = state.file ? state.file.title : 'Ready to help with this note';
+        setMascotState('idle');
         renderWelcome();
       } else if (state.file && fileMeta) {
         state.file.title = fileMeta.title || state.file.title;
-        els.docLabel.textContent = state.file.title;
+        updateSubtitleForState();
       }
       if (opts.visible !== undefined) {
         setVisible(opts.visible);
@@ -413,6 +710,8 @@
       els.sendBtn.disabled = true;
       els.input.value = '';
       autoGrow();
+      clearTimer('answerTimer');
+      setMascotState('thinking');
 
       appendMessage('user', question);
       const botEl = appendMessage('assistant', '');
@@ -420,6 +719,8 @@
       const historySnapshot = state.history.slice(-10);
       const ctrl = new AbortController();
       state.abortCtrl = ctrl;
+      let sawFirstDelta = false;
+      let deltaCount = 0;
 
       try {
         const headers = {
@@ -472,10 +773,22 @@
               let payload;
               try { payload = JSON.parse(dataStr); } catch (_) { continue; }
               if (eventType === 'delta' && payload.text) {
+                deltaCount += 1;
+                if (!sawFirstDelta) {
+                  sawFirstDelta = true;
+                  setMascotState('generating');
+                  state.answerTimer = setTimeout(() => {
+                    if (state.isBusy) setMascotState('answering');
+                  }, 420);
+                } else if (deltaCount >= 3 && state.mascotState === 'generating') {
+                  clearTimer('answerTimer');
+                  setMascotState('answering');
+                }
                 fullReply += payload.text;
                 renderAssistantMessage(botEl, fullReply);
                 els.messages.scrollTop = els.messages.scrollHeight;
               } else if (eventType === 'result' && payload.reply) {
+                clearTimer('answerTimer');
                 fullReply = payload.reply;
                 renderAssistantMessage(botEl, fullReply);
                 ensureKatexLoaded().then((loaded) => {
@@ -488,6 +801,7 @@
             }
           }
         } else {
+          setMascotState('answering');
           const data = await res.json();
           fullReply = data.reply || data.answer || '';
           renderAssistantMessage(botEl, fullReply);
@@ -502,10 +816,18 @@
 
         state.history.push({ role: 'user', content: question });
         state.history.push({ role: 'assistant', content: fullReply });
+        clearTimer('answerTimer');
+        state.isBusy = false;
+        els.sendBtn.disabled = false;
+        setMascotState('success', { autoRevertMs: 2400 });
       } catch (err) {
+        clearTimer('answerTimer');
         if (err && err.name === 'AbortError') return;
         botEl.className = 'fai-msg error';
         botEl.textContent = err.message || 'Something went wrong. Please try again.';
+        state.isBusy = false;
+        els.sendBtn.disabled = false;
+        setMascotState('confused', { autoRevertMs: 4000 });
       } finally {
         if (state.abortCtrl === ctrl) state.abortCtrl = null;
         state.isBusy = false;
@@ -513,6 +835,7 @@
       }
     }
 
+    els.fab.addEventListener('pointerenter', wakeFromSleep);
     els.fab.addEventListener('click', () => setOpen(!state.isOpen));
     els.closeBtn.addEventListener('click', () => setOpen(false));
     els.clearBtn.addEventListener('click', () => {
@@ -520,12 +843,23 @@
         state.abortCtrl.abort();
         state.abortCtrl = null;
       }
+      clearTimer('answerTimer');
       state.isBusy = false;
       els.sendBtn.disabled = false;
       state.history = [];
+      setMascotState('idle');
       renderWelcome();
     });
-    els.input.addEventListener('input', autoGrow);
+    els.input.addEventListener('focus', wakeFromSleep);
+    els.input.addEventListener('input', () => {
+      autoGrow();
+      if (state.isBusy) return;
+      if (els.input.value.trim().length > 0) {
+        setMascotState('writing-question');
+      } else {
+        setMascotState('idle');
+      }
+    });
     els.input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
@@ -538,11 +872,14 @@
     });
 
     renderWelcome();
+    setMascotState('idle');
 
     return {
       setFile,
       setVisible,
       setOpen,
+      setMascotState,
+      getMascotState: () => state.mascotState,
       isOpen: () => state.isOpen,
       isVisible: () => els.root.classList.contains('is-visible')
     };
@@ -561,7 +898,13 @@
     setFile: (file, opts) => { const w = getInstance(); if (w) w.setFile(file, opts); },
     setVisible: (v) => { const w = getInstance(); if (w) w.setVisible(v); },
     setOpen: (o) => { const w = getInstance(); if (w) w.setOpen(o); },
+    setMascotState: (s, opts) => { const w = getInstance(); if (w) w.setMascotState(s, opts); },
+    getMascotState: () => { const w = getInstance(); return w ? w.getMascotState() : 'idle'; },
     isOpen: () => { const w = getInstance(); return w ? w.isOpen() : false; }
+  };
+
+  root.setMascotState = (stateName) => {
+    root.FileAiWidget.setMascotState(stateName);
   };
 
   if (typeof document !== 'undefined') {

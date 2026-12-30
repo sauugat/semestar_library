@@ -567,8 +567,47 @@
       display: flex;
     }
 
-    body.reader-active.reader-fullscreen .drawer-preview-header {
-      right: 0;
+    body.reader-active.reader-fullscreen .drawer-preview-header,
+    body.reader-fullscreen #previewHeader {
+      display: none !important;
+    }
+
+    body.reader-active.reader-fullscreen .drawer-preview-body {
+      padding-top: 0 !important;
+    }
+
+    /* Subtle floating Exit Fullscreen icon (replaces full header bar in fullscreen) */
+    .fullscreen-exit-fab {
+      position: fixed;
+      top: 66px;
+      right: 14px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(15, 23, 42, 0.68);
+      color: #f8fafc;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 1300;
+      opacity: 0.45;
+      transition: opacity 0.2s ease, transform 0.2s ease, background 0.2s ease;
+    }
+
+    .fullscreen-exit-fab:hover,
+    .fullscreen-exit-fab:focus-visible {
+      opacity: 1;
+      transform: scale(1.06);
+      background: rgba(15, 23, 42, 0.9);
+    }
+
+    body.reader-fullscreen .fullscreen-exit-fab {
+      display: inline-flex;
     }
 
     @media (max-width: 900px) {
@@ -5235,6 +5274,9 @@
   </div>
 
   <!-- Fixed Document Reader Header (kept outside transformed/blurred overlay & scrollable PDF wrapper) -->
+  <button type="button" class="fullscreen-exit-fab" id="fullscreenExitFab" onclick="togglePreviewFullscreen()" title="Exit Fullscreen (Esc)" aria-label="Exit Fullscreen">
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+  </button>
   <div class="drawer-preview-header" id="previewHeader">
     <div class="preview-header-info">
       <button type="button" class="preview-mobile-back-btn" id="previewMobileBackBtn" onclick="closeInlineFilePreview(true)" title="Back to Course Notes">
